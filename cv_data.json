@@ -1,0 +1,271 @@
+{
+  "name": "Vasilija Šuljagić",
+  "headline": "Data Analyst | Remote/On site - ready",
+  "email": "vasilija.suljagic@mail.com",
+  "location": "Belgrade, Serbia",
+  "links": [
+    {
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/in/vasilijasuljagic/"
+    },
+    {
+      "label": "Recommendations",
+      "url": "https://www.linkedin.com/in/vasilijasuljagic/details/recommendations/?detailScreenTabIndex=0"
+    }
+  ],
+  "summary": {
+    "years": "6",
+    "base_role": "Data Analyst",
+    "tools": [
+      "AI",
+      "SQL",
+      "Python",
+      "R",
+      "Power BI",
+      "advanced Excel",
+      "Tableau"
+    ],
+    "competencies": [
+      "data cleaning",
+      "feature engineering",
+      "EDA",
+      "marketing/finance KPI tracking",
+      "predictive modeling (regression)",
+      "visualization"
+    ],
+    "collaboration": [
+      "Asana (similar to Jira)",
+      "Agile environments",
+      "cross-functional collaboration"
+    ],
+    "base_text": "Data Analyst with 6 years of experience transforming complex datasets into actionable business insights using **AI, SQL, Python, R, Power BI, advanced Excel and Tableau**. Skilled in **data cleaning, feature engineering, EDA, marketing/finance KPI tracking, predictive modeling (regression), and visualization**, with a proven ability to communicate findings to non-technical stakeholders. Experienced in **Asana (similar to Jira)**, Agile environments, cross-functional collaboration, and delivering **data-driven recommendations that optimize business decisions**."
+  },
+  "core_skills": [
+    {
+      "text": "**Machine Learning and Generative AI**",
+      "keywords": ["machine learning", "ml", "generative ai", "genai", "ai", "llm", "artificial intelligence", "deep learning", "nlp", "prompt", "automation"]
+    },
+    {
+      "text": "**Data Governance Enablement**",
+      "keywords": ["data governance", "governance", "compliance", "data quality", "standardization", "data management", "policy", "catalog", "lineage", "audit"]
+    },
+    {
+      "text": "Data Privacy & Ethical AI",
+      "keywords": ["data privacy", "privacy", "gdpr", "ethical ai", "responsible ai", "ai safety", "governance", "compliance", "security", "risk"]
+    },
+    {
+      "text": "AI/ML Model Training Support",
+      "keywords": ["ai", "ml", "model training", "evaluation", "rlhf", "fine-tuning", "annotation", "machine learning", "llm", "generative ai", "benchmarking", "validation"]
+    },
+    {
+      "text": "Data Analysis: SQL, Python, R, SPSS | Data Cleaning & Transformation",
+      "keywords": ["sql", "python", "r", "spss", "data analysis", "data cleaning", "transformation", "etl", "wrangling", "pandas", "numpy", "data preparation", "analytics"]
+    },
+    {
+      "text": "BI & Visualization: Power BI, Tableau, Excel | KPI Dashboards",
+      "keywords": ["bi", "business intelligence", "power bi", "powerbi", "tableau", "excel", "dashboard", "dashboards", "kpi", "visualization", "reporting", "dax", "mdax", "looker", "metrics"]
+    },
+    {
+      "text": "Exploratory Data Analysis (EDA) | Predictive Modeling & Statistical Analysis",
+      "keywords": ["eda", "exploratory", "predictive modeling", "regression", "statistical", "statistics", "forecasting", "hypothesis", "a/b testing", "experimentation", "scikit-learn", "modeling", "churn"]
+    },
+    {
+      "text": "Stakeholder Communication | **Agile & Cross-functional Collaboration**",
+      "keywords": ["stakeholder", "communication", "agile", "scrum", "cross-functional", "collaboration", "presentation", "jira", "asana", "remote", "business partner", "consulting"]
+    },
+    {
+      "text": "**Industries: FMCG, telecommunications, banking, hospitality**",
+      "keywords": ["fmcg", "cpg", "retail", "telecommunications", "telecom", "banking", "finance", "fintech", "hospitality", "b2b", "consumer"]
+    }
+  ],
+  "experience": [
+    {
+      "company": "Vox Code",
+      "role": "Data Analyst (BI team)",
+      "dates": "Aug 2024 – June 2026 (data/AI project completed successfully, present: developing personal data/AI projects)",
+      "bullets": [
+        {
+          "text": "**Evaluated AI output**, presented **AI insights** / major statistical findings to **multiple remote non-technical stakeholders**.",
+          "keywords": ["ai", "llm", "generative ai", "evaluation", "statistical", "stakeholders", "remote", "presentation", "insights", "communication", "model"]
+        },
+        {
+          "text": "Conducted **EDA** to analyze structured datasets, **identify inconsistencies, and investigate anomalies**.",
+          "keywords": ["eda", "exploratory", "data quality", "anomalies", "inconsistencies", "sql", "python", "structured", "validation", "root cause", "audit"]
+        },
+        {
+          "text": "Analyzed operational and client data to support business decisions, driving actionable insights.",
+          "keywords": ["operational", "operations", "client", "business decisions", "insights", "analytics", "strategy", "kpi", "reporting"]
+        },
+        {
+          "text": "Built **interactive dashboards and marketing KPI reports** to monitor trends and performance.",
+          "keywords": ["dashboard", "dashboards", "power bi", "tableau", "bi", "marketing", "kpi", "reporting", "visualization", "trends", "performance", "metrics"]
+        },
+        {
+          "text": "Performed **feature preparation, data wrangling, validation, and cleaning** for accurate analysis.",
+          "keywords": ["feature engineering", "feature preparation", "data wrangling", "validation", "cleaning", "etl", "transformation", "python", "pandas", "sql", "machine learning", "data quality"]
+        },
+        {
+          "text": "Supported cross-team initiatives, providing insights for strategy and optimization.",
+          "keywords": ["cross-functional", "cross-team", "agile", "strategy", "optimization", "collaboration", "stakeholder", "product", "growth"]
+        }
+      ]
+    },
+    {
+      "company": "Brainwave Science, Inc.",
+      "role": "Internal Data Analyst (Brand Ambassador)",
+      "dates": "Jul 2020 – Sep 2021",
+      "bullets": [
+        {
+          "text": "Contributed to standardization of data inputs and configurations to support reliable downstream analytics.",
+          "keywords": ["standardization", "data governance", "data quality", "pipeline", "configuration", "analytics", "data management", "etl", "schema"]
+        },
+        {
+          "text": "Managed and analyzed **B2B client data**, maintaining dashboards and reporting tools.",
+          "keywords": ["b2b", "client", "crm", "dashboard", "dashboards", "reporting", "bi", "power bi", "tableau", "excel", "customer"]
+        },
+        {
+          "text": "Conducted **ad-hoc analyses** to inform **marketing and sales strategies**.",
+          "keywords": ["ad-hoc", "ad hoc", "marketing", "sales", "strategy", "revenue", "growth", "campaign", "funnel", "commercial"]
+        },
+        {
+          "text": "Presented insights to internal teams to improve client engagement and retention.",
+          "keywords": ["presentation", "stakeholder", "engagement", "retention", "churn", "customer", "insights", "communication", "cross-functional"]
+        }
+      ]
+    },
+    {
+      "company": "Trizma Neuro",
+      "role": "Data Analyst with bio and survey data (NeuroResearch Specialist)",
+      "dates": "Sep 2017 – Jul 2020",
+      "bullets": [
+        {
+          "text": "Translated business requirements into structured data definitions and reporting frameworks.",
+          "keywords": ["requirements", "data definitions", "governance", "reporting", "frameworks", "bi", "stakeholder", "documentation", "kpi", "metrics"]
+        },
+        {
+          "text": "Designed and executed studies; collected and analyzed **large, complex datasets**.",
+          "keywords": ["research", "experiment", "a/b testing", "survey", "large", "complex datasets", "statistical", "spss", "r", "python", "hypothesis"]
+        },
+        {
+          "text": "Developed **visual reports and dashboards** to summarize research findings.",
+          "keywords": ["visual", "visualization", "reports", "dashboards", "power bi", "tableau", "excel", "storytelling", "research"]
+        },
+        {
+          "text": "Provided **data-backed recommendations** during stakeholder meetings.",
+          "keywords": ["recommendations", "stakeholder", "presentation", "consulting", "decision making", "business", "c-suite", "communication"]
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "client": "Deutsche Telekom",
+      "text": "Analyzed cognitive reactions across in-store touchpoints, delivering insights that optimized the customer journey and improved engagement metrics.",
+      "keywords": ["telecom", "telecommunications", "customer journey", "cx", "engagement", "retail", "metrics", "analytics", "ux", "consumer"]
+    },
+    {
+      "client": "Emirates NBD",
+      "text": "Implemented solutions that **reduced customer wait-time frustrations by ~20%**.",
+      "keywords": ["banking", "finance", "fintech", "customer experience", "operations", "optimization", "efficiency", "kpi", "service"]
+    },
+    {
+      "client": "Molson Coors",
+      "text": "Optimized waiting zone experience, increasing **customer satisfaction scores**.",
+      "keywords": ["fmcg", "cpg", "hospitality", "customer satisfaction", "csat", "nps", "experience", "operations", "consumer"]
+    },
+    {
+      "client": "Atlantic Group",
+      "text": "Neuro rebranding study across Slovenia, Croatia, and Serbia, resulting in a **~15% sales increase**.",
+      "keywords": ["fmcg", "cpg", "marketing", "brand", "sales", "revenue", "growth", "research", "experimentation", "commercial"]
+    },
+    {
+      "client": "Societe Generale",
+      "text": "Identified optimal zones for promotions, advertisements, and discounted products, boosting **promotion effectiveness by ~25%**.",
+      "keywords": ["banking", "finance", "marketing", "promotions", "advertising", "pricing", "campaign", "roi", "conversion", "commercial"]
+    },
+    {
+      "client": "VIP (current A1)",
+      "text": "Designed and implemented standard business conduct training, **adopted company-wide**.",
+      "keywords": ["telecom", "telecommunications", "governance", "compliance", "process", "standardization", "training", "operations", "enablement"]
+    },
+    {
+      "client": "Managed multiple client projects",
+      "text": "**Full lifecycle oversight** from briefs, data collection, analysis, to **C-suite presentations and client follow-ups**.",
+      "keywords": ["consulting", "client", "project management", "lifecycle", "c-suite", "executive", "stakeholder", "presentation", "agile", "leadership"]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Tilburg University, Netherlands",
+      "degree": "M.Sc. Social Psychology",
+      "dates": "Sep 2021 – Apr 2024",
+      "detail_label": "Focus",
+      "detail_text": "Research Methods, Statistical Modeling (predictive modeling, hypothesis, A/B testing), Data Analysis",
+      "italic_label": false
+    },
+    {
+      "institution": "Middlesex University, UK",
+      "degree": "M.Sc. International Business & Management",
+      "dates": "2014 – 2017",
+      "detail_label": "Thesis",
+      "detail_text": "Neurostrategy; Focus on Data-driven Decision Making",
+      "italic_label": true
+    },
+    {
+      "institution": "Lincoln University (CA), USA",
+      "degree": "B.B.A. Business Administration",
+      "dates": "2010 – 2014",
+      "detail_label": "Honors",
+      "detail_text": "Led and won two business case studies; Student Representative 2012–13",
+      "italic_label": true
+    }
+  ],
+  "certifications": [
+    {
+      "title": "Udemy: Data Analyst – Python Specialization",
+      "date": "21.07.2025",
+      "keywords": ["python", "pandas", "numpy", "data analyst", "programming", "machine learning"]
+    },
+    {
+      "title": "Interview Master: Data Analyst – SQL Global Challenge (SQL Specialization)",
+      "date": "26.12.2025",
+      "keywords": ["sql", "database", "query", "data analyst", "bi", "analytics"]
+    }
+  ],
+  "technical_skills": [
+    {
+      "category": "Programming",
+      "items": [
+        {"label": "Python (Pandas, NumPy, Matplotlib, Seaborn, Scikit-learn, SciPy, bs4)", "keywords": ["python", "pandas", "numpy", "matplotlib", "seaborn", "scikit-learn", "sklearn", "scipy", "bs4", "beautifulsoup", "ml", "machine learning"]},
+        {"label": "SQL", "keywords": ["sql", "postgresql", "mysql", "bigquery", "snowflake", "tsql", "database", "query"]},
+        {"label": "R", "keywords": ["r", "rstudio", "statistics", "statistical"]},
+        {"label": "SPSS", "keywords": ["spss", "survey", "research", "statistical"]}
+      ]
+    },
+    {
+      "category": "BI & Visualization",
+      "items": [
+        {"label": "Power BI", "keywords": ["power bi", "powerbi", "bi", "dax", "dashboard", "microsoft"]},
+        {"label": "Tableau", "keywords": ["tableau", "bi", "visualization", "dashboard"]},
+        {"label": "Excel (advanced, MDAX)", "keywords": ["excel", "mdax", "dax", "spreadsheet", "pivot", "vlookup", "financial", "finance"]}
+      ]
+    },
+    {
+      "category": "Techniques",
+      "items": [
+        {"label": "AI Evaluation (ChatGPT, Claude, Perplexity)", "keywords": ["ai", "llm", "chatgpt", "claude", "perplexity", "generative ai", "genai", "evaluation", "prompt"]},
+        {"label": "Data Cleaning", "keywords": ["data cleaning", "wrangling", "etl", "data quality", "validation", "preparation"]},
+        {"label": "EDA", "keywords": ["eda", "exploratory", "anomaly", "analysis"]},
+        {"label": "Predictive Modeling", "keywords": ["predictive", "modeling", "regression", "forecasting", "machine learning", "churn", "classification"]},
+        {"label": "KPI Dashboards", "keywords": ["kpi", "dashboards", "reporting", "metrics", "bi", "visualization"]}
+      ]
+    }
+  ],
+  "languages": [
+    "Serbian: C1",
+    "English: C1",
+    "Russian: C1",
+    "Dutch: B2",
+    "German: B2"
+  ]
+}

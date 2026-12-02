@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""CLI tool to customize Vasilija's CV for any pasted or file-imported job role."""
+
+import argparse
+import os
+import re
+import sys
+
+from export import export_docx, export_pdf
+from tailor import load_base_cv, tailor_cv
+
+
+def _slugify(text: str) -> str:
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", text).strip("_")
+    return slug[:50] or "Tailored_Role"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Customize Vasilija Suljagic's CV for a target job role / description."
+    )
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--job", "-j", type=str, help="Job role / description text.")
+    group.add_argument("--job-file", "-f", type=str, help="Path to a text file containing the job description.")
+    parser.add_argument("--title", "-t", type=str, default="", help="Optional target job title override.")
+    parser.add_argument("--cv-data", type=str, default=None, help="Optional path to custom cv_data.json.")
+    parser.add_argument(
+        "--format",
+        choices=["pdf", "docx", "both"],
+        default="both",
+        help="Output format (default: both).",
+    )
+    parser.add_argument(
+        "--output-dir",
+        "-o",
+        type=str,
+        default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "outputs"),
+        help="Output directory (default: ./outputs).",
+    )
+    parser.add_argument("--llm", action="store_true", help="Use OpenAI/Anthropic API to polish wording (requires API key env var).")
+    parser.add_argument("--provider", choices=["openai", "anthropic"], default="openai", help="LLM provider when --llm is set.")
+
+    args = parser.parse_args()
+
+    if args.job_file:
+        with open(args.job_file, "r", encoding="utf-8") as fh:
+            job_text = fh.read()
+    else:
+        job_text = args.job
+
+    if not job_text.strip():
+        print("Error: job description is empty.", file=sys.stderr)
+        return 1
+
+    base_cv = load_base_cv(args.cv_data)
+    result = tailor_cv(
+        base_cv=base_cv,
+        job_text=job_text,
+        job_title=args.title,
+        use_llm=args.llm,
+        provider=args.provider,
+    )
+
+    cv = result["cv"]
+    analysis = result["analysis"]
+
+    os.makedirs(args.output_dir, exist_ok=True)
+    slug = _slugify(analysis["detected_title"])
+    base_filename = f"CV_Vasilija_Suljagic_{slug}"
+
+    written = []
+    if args.format in ("pdf", "both"):
+        pdf_path = os.path.join(args.output_dir, f"{base_filename}.pdf")
+        export_pdf(cv, pdf_path)
+        written.append(pdf_path)
+
+    if args.format in ("docx", "both"):
+        docx_path = os.path.join(args.output_dir, f"{base_filename}.docx")
+        export_docx(cv, docx_path)
+        written.append(docx_path)
+
+    print(f"Detected Role : {analysis['detected_title']}")
+    print(f"ATS Match     : {analysis['match_score']}%")
+    print(f"Mode          : {analysis['mode']}")
+    print(f"Matched       : {', '.join(analysis['matched_keywords']) or 'None'}")
+    print(f"Missing in CV : {', '.join(analysis['missing_keywords']) or 'None'}")
+    print("Changes:")
+    for ch in analysis["changes_summary"]:
+        print(f"  - {ch}")
+    print("Saved files:")
+    for path in written:
+        print(f"  - {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

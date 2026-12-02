@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CV Customizer — Vasilija Šuljagić</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --green-bg: #dcfce7;
+      --green-text: #166534;
+      --amber-bg: #fef3c7;
+      --amber-text: #92400e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    header .sub {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .actions-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      gap: 20px;
+      padding: 20px 24px;
+      max-width: 1560px;
+      margin: 0 auto;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .panel h2 {
+      margin: 0 0 12px 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    input[type="text"], input[type="password"], select, textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 11px;
+      font-size: 13.5px;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+      margin-bottom: 12px;
+    }
+    textarea {
+      min-height: 170px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+    .samples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .sample-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      font-size: 12px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .sample-btn:hover { background: #e2e8f0; }
+    .btn {
+      border: none;
+      border-radius: 7px;
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      width: 100%;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .llm-box {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background: #f8fafc;
+      font-size: 13px;
+    }
+    .llm-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .llm-fields {
+      margin-top: 10px;
+      display: none;
+    }
+    .llm-fields.open { display: block; }
+    .score-card {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .score-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .score-badge {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+    .pill {
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .pill-match { background: var(--green-bg); color: var(--green-text); }
+    .pill-gap { background: var(--amber-bg); color: var(--amber-text); }
+    .changes-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #eff6ff;
+      color: var(--primary);
+      border-color: #bfdbfe;
+    }
+    .preview-frame {
+      width: 100%;
+      height: 860px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+    }
+    .editor-area {
+      display: none;
+    }
+    .editor-area.active { display: block; }
+    .status-msg {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .note-clean {
+      font-size: 12px;
+      color: var(--green-text);
+      background: var(--green-bg);
+      padding: 6px 10px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>CV Customizer — Vasilija Šuljagić</h1>
+      <div class="sub">Paste any job role or description to tailor your CV without fabricating experience.</div>
+    </div>
+    <div class="actions-bar">
+      <button class="btn btn-secondary" id="btn-docx" onclick="downloadFile('docx')">Download DOCX</button>
+      <button class="btn btn-primary" style="width:auto;" id="btn-pdf" onclick="downloadFile('pdf')">Download PDF</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="note-clean">Hidden white-text note removed from base CV template.</div>
+
+      <h2>1. Import Job Role / Description</h2>
+      <div class="samples">
+        <button class="sample-btn" onclick="loadSample('ai')">Sample: AI Data Analyst</button>
+        <button class="sample-btn" onclick="loadSample('bi')">Sample: BI Analyst (Banking)</button>
+        <button class="sample-btn" onclick="loadSample('marketing')">Sample: Marketing Analyst</button>
+      </div>
+
+      <label for="job-title">Target Role Title (optional — auto-detected if blank)</label>
+      <input type="text" id="job-title" placeholder="e.g. Senior BI & Data Analyst" />
+
+      <label for="job-text">Job Description / Prompt</label>
+      <textarea id="job-text" placeholder="Paste the job posting or role requirements here..."></textarea>
+
+      <div class="llm-box">
+        <label class="llm-toggle" style="margin:0; text-transform:none; color:var(--text);">
+          <input type="checkbox" id="use-llm" onchange="toggleLlm()" />
+          Optional: Polish wording with OpenAI / Anthropic API
+        </label>
+        <div class="llm-fields" id="llm-fields">
+          <label for="llm-provider">Provider</label>
+          <select id="llm-provider">
+            <option value="openai">OpenAI (gpt-4o-mini)</option>
+            <option value="anthropic">Anthropic (Claude 3.5 Sonnet)</option>
+          </select>
+          <label for="api-key">API Key (used for this request only, never saved)</label>
+          <input type="password" id="api-key" placeholder="sk-..." />
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="btn-tailor" onclick="runTailor()">Customize CV</button>
+      <div class="status-msg" id="status-msg"></div>
+
+      <div class="score-card" id="analysis-box" style="display:none;">
+        <div class="score-row">
+          <div>
+            <div style="font-size:12px; color:var(--muted); font-weight:600;">DETECTED ROLE</div>
+            <div id="detected-title" style="font-weight:700; font-size:14px;">—</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:12px; color:var(--muted); font-weight:600;">ATS MATCH</div>
+            <div class="score-badge" id="match-score">—%</div>
+          </div>
+        </div>
+
+        <label>Matched Skills in Your CV</label>
+        <div class="pills" id="matched-pills"></div>
+
+        <label>JD Keywords Not in Your CV (Gap Check)</label>
+        <div class="pills" id="missing-pills"></div>
+
+        <label>Tailoring Summary</label>
+        <ul class="changes-list" id="changes-list"></ul>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="tabs">
+        <button class="tab-btn active" id="tab-preview" onclick="switchTab('preview')">Live CV Preview</button>
+        <button class="tab-btn" id="tab-edit" onclick="switchTab('edit')">Quick Edit Before Export</button>
+      </div>
+
+      <iframe id="preview-frame" class="preview-frame"></iframe>
+
+      <div id="editor-area" class="editor-area">
+        <label for="edit-headline">Headline</label>
+        <input type="text" id="edit-headline" />
+
+        <label for="edit-summary">Professional Summary (use **word** for bold)</label>
+        <textarea id="edit-summary" style="min-height:110px;"></textarea>
+
+        <label for="edit-skills">Core Skills (one bullet per line, **word** for bold)</label>
+        <textarea id="edit-skills" style="min-height:160px;"></textarea>
+
+        <button class="btn btn-primary" style="width:auto;" onclick="applyEdits()">Apply Edits to Preview</button>
+      </div>
+    </section>
+  </main>
+
+  <footer style="text-align:center; padding:12px 24px 20px; font-size:12px; color:var(--muted);">
+    Need a change to this app? <a href="https://app.devin.ai/sessions/e0b981b56ca04db793fca43edfaad362" target="_blank" rel="noopener" style="color:var(--primary); text-decoration:none;">Request changes</a>
+  </footer>
+
+  <script>
+    let currentCv = null;
+    let currentTitle = "Data_Analyst";
+
+    const SAMPLES = {
+      ai: {
+        title: "AI & Data Analyst",
+        text: `Role: AI & Data Analyst\nWe are looking for an AI & Data Analyst to evaluate LLM outputs (ChatGPT, Claude), support machine learning model training and validation, and enable data governance and ethical AI standards.\nRequirements:\n- Strong Python (Pandas, Scikit-learn, NumPy) and SQL\n- Experience with Generative AI, AI evaluation, data privacy, and anomaly investigation\n- Ability to present AI insights and statistical findings to remote non-technical stakeholders\n- Agile / Jira collaboration`
+      },
+      bi: {
+        title: "Senior BI & Power BI Analyst",
+        text: `Role: Senior BI & Power BI Analyst (Banking)\nJoin our banking analytics team to build executive KPI dashboards in Power BI and Tableau, optimize customer experience, and improve campaign ROI.\nRequirements:\n- Advanced SQL, Power BI (DAX), Tableau, and advanced Excel\n- Data cleaning, validation, and standardization of reporting frameworks\n- Financial / banking domain experience and stakeholder presentations\n- Nice to have: Snowflake, dbt`
+      },
+      marketing: {
+        title: "Marketing & Retention Data Analyst",
+        text: `Role: Marketing & Retention Data Analyst\nAnalyze customer churn, retention, promotions, and sales impact across FMCG and B2B channels.\nRequirements:\n- Strong SQL, Python, R, and statistical modeling (A/B testing, regression, predictive modeling)\n- Marketing KPI tracking, interactive dashboards (Power BI / Tableau), and ad-hoc commercial analyses\n- Cross-functional collaboration with marketing and sales stakeholders\n- Nice to have: GA4, HubSpot`
+      }
+    };
+
+    function loadSample(key) {
+      document.getElementById("job-title").value = SAMPLES[key].title;
+      document.getElementById("job-text").value = SAMPLES[key].text;
+    }
+
+    function toggleLlm() {
+      const box = document.getElementById("llm-fields");
+      box.classList.toggle("open", document.getElementById("use-llm").checked);
+    }
+
+    function switchTab(tab) {
+      const isPreview = tab === "preview";
+      document.getElementById("tab-preview").classList.toggle("active", isPreview);
+      document.getElementById("tab-edit").classList.toggle("active", !isPreview);
+      document.getElementById("preview-frame").style.display = isPreview ? "block" : "none";
+      document.getElementById("editor-area").classList.toggle("active", !isPreview);
+      if (!isPreview && currentCv) {
+        document.getElementById("edit-headline").value = currentCv.headline;
+        document.getElementById("edit-summary").value = currentCv.summary_text;
+        document.getElementById("edit-skills").value = (currentCv.core_skills || []).join("\n");
+      }
+    }
+
+    function renderPreview(htmlStr) {
+      const iframe = document.getElementById("preview-frame");
+      iframe.srcdoc = htmlStr;
+    }
+
+    function renderAnalysis(analysis) {
+      document.getElementById("analysis-box").style.display = "block";
+      document.getElementById("detected-title").textContent = analysis.detected_title;
+      document.getElementById("match-score").textContent = analysis.match_score + "%";
+
+      const mDiv = document.getElementById("matched-pills");
+      mDiv.innerHTML = (analysis.matched_keywords.length ? analysis.matched_keywords : ["General Data Analytics"])
+        .map(k => `<span class="pill pill-match">${k}</span>`).join("");
+
+      const gDiv = document.getElementById("missing-pills");
+      gDiv.innerHTML = (analysis.missing_keywords.length ? analysis.missing_keywords : ["None detected"])
+        .map(k => `<span class="pill pill-gap">${k}</span>`).join("");
+
+      const cUl = document.getElementById("changes-list");
+      cUl.innerHTML = analysis.changes_summary.map(c => `<li>${c}</li>`).join("");
+    }
+
+    async function runTailor() {
+      const jobText = document.getElementById("job-text").value.trim();
+      const jobTitle = document.getElementById("job-title").value.trim();
+      const status = document.getElementById("status-msg");
+      if (!jobText) {
+        status.textContent = "Please paste a job role or description first.";
+        return;
+      }
+      const btn = document.getElementById("btn-tailor");
+      btn.disabled = true;
+      status.textContent = "Customizing CV...";
+      try {
+        const res = await fetch("/api/tailor", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            job_text: jobText,
+            job_title: jobTitle,
+            use_llm: document.getElementById("use-llm").checked,
+            provider: document.getElementById("llm-provider").value,
+            api_key: document.getElementById("api-key").value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to tailor CV");
+        currentCv = data.cv;
+        currentTitle = data.analysis.detected_title;
+        renderPreview(data.html);
+        renderAnalysis(data.analysis);
+        switchTab("preview");
+        status.textContent = "Ready — preview updated. You can edit or download PDF/DOCX.";
+      } catch (err) {
+        status.textContent = "Error: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function applyEdits() {
+      if (!currentCv) return;
+      currentCv.headline = document.getElementById("edit-headline").value.trim();
+      currentCv.summary_text = document.getElementById("edit-summary").value.trim();
+      currentCv.core_skills = document.getElementById("edit-skills").value
+        .split("\n").map(s => s.trim()).filter(Boolean);
+      const res = await fetch("/api/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cv: currentCv })
+      });
+      const data = await res.json();
+      renderPreview(data.html);
+      switchTab("preview");
+    }
+
+    async function downloadFile(fmt) {
+      if (!currentCv) return;
+      const res = await fetch("/api/export/" + fmt, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cv: currentCv, title: currentTitle })
+      });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `CV_Vasilija_Suljagic_${currentTitle.replace(/[^a-zA-Z0-9]+/g, "_")}.${fmt}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // Load clean base CV on startup
+    (async () => {
+      const res = await fetch("/api/base-cv");
+      const data = await res.json();
+      currentCv = data.cv;
+      renderPreview(data.html);
+    })();
+  </script>
+</body>
+</html>
