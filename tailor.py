@@ -71,7 +71,8 @@ FOCUS_AREA_RULES: Dict[str, List[str]] = {
 }
 
 TITLE_PATTERNS = [
-    r"(?:job\s*title|role|position|title)\s*[:\-–]\s*(.+)",
+    # Fix: stop at period or newline so single-line "Role: Title. Requirements..." extracts only the title
+    r"(?:job\s*title|role|position|title)\s*[:\-–]\s*([^.\n]+)",
     r"(?:hiring|looking\s+for|seeking)\s+(?:a|an)\s+([A-Z][A-Za-z0-9/&,\-\s]{3,55}?)(?:\s+to\b|\s+who\b|\s+with\b|\.|,|\n|$)",
 ]
 
