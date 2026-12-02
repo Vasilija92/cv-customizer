@@ -70,29 +70,42 @@ def api_preview():
 
 @app.route("/api/export/<fmt>", methods=["POST"])
 def api_export(fmt: str):
-    payload = request.get_json(force=True) or {}
-    cv = payload.get("cv")
-    title = payload.get("title") or "Tailored"
+    # Fix: accept both standard HTML form POST (cv_json/title) and JSON POST so browser
+    # downloads work natively via Content-Disposition without relying on blob URLs.
+    if request.is_json:
+        payload = request.get_json(silent=True) or {}
+        cv = payload.get("cv")
+        title = payload.get("title") or "Tailored"
+    else:
+        import json as _json
+        raw_cv = request.form.get("cv_json", "")
+        cv = _json.loads(raw_cv) if raw_cv else None
+        title = request.form.get("title") or "Tailored"
+
     if not cv:
         return jsonify({"error": "Missing CV payload."}), 400
 
     fmt = fmt.lower()
     if fmt == "pdf":
         data = export_pdf_bytes(cv)
-        return send_file(
+        resp = send_file(
             io.BytesIO(data),
             mimetype="application/pdf",
             as_attachment=True,
             download_name=_safe_filename(title, "pdf"),
         )
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
     if fmt == "docx":
         data = export_docx_bytes(cv)
-        return send_file(
+        resp = send_file(
             io.BytesIO(data),
             mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             as_attachment=True,
             download_name=_safe_filename(title, "docx"),
         )
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
     return jsonify({"error": "Unsupported format. Use pdf or docx."}), 400
 
 

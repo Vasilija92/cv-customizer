@@ -460,22 +460,43 @@
     }
 
     async function downloadFile(fmt) {
-      if (!currentCv) return;
-      const res = await fetch("/api/export/" + fmt, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cv: currentCv, title: currentTitle })
-      });
-      if (!res.ok) return;
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `CV_Vasilija_Suljagic_${currentTitle.replace(/[^a-zA-Z0-9]+/g, "_")}.${fmt}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      const status = document.getElementById("status-msg");
+      try {
+        // Fix: ensure base CV is loaded if Download is clicked immediately on page load
+        if (!currentCv) {
+          const baseRes = await fetch("/api/base-cv");
+          const baseData = await baseRes.json();
+          currentCv = baseData.cv;
+        }
+        status.textContent = `Preparing ${fmt.toUpperCase()} download...`;
+        // Fix: use a native HTML form POST so the browser handles Content-Disposition: attachment
+        // directly (avoids Safari/Chrome/iframe failures caused by immediate URL.revokeObjectURL).
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = "/api/export/" + fmt;
+        form.style.display = "none";
+
+        const cvInput = document.createElement("input");
+        cvInput.type = "hidden";
+        cvInput.name = "cv_json";
+        cvInput.value = JSON.stringify(currentCv);
+        form.appendChild(cvInput);
+
+        const titleInput = document.createElement("input");
+        titleInput.type = "hidden";
+        titleInput.name = "title";
+        titleInput.value = currentTitle || "Tailored";
+        form.appendChild(titleInput);
+
+        document.body.appendChild(form);
+        form.submit();
+        setTimeout(() => {
+          form.remove();
+          status.textContent = `${fmt.toUpperCase()} download started.`;
+        }, 1200);
+      } catch (err) {
+        status.textContent = `Download error: ${err.message}`;
+      }
     }
 
     // Load clean base CV on startup
