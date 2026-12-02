@@ -3,7 +3,7 @@ import os
 import re
 from flask import Flask, jsonify, render_template, request, send_file
 
-from export import export_docx_bytes, export_pdf_bytes, render_cv_html
+from export import build_document_name, export_docx_bytes, export_pdf_bytes, render_cv_html
 from tailor import load_base_cv, tailor_cv
 
 app = Flask(__name__)
@@ -11,9 +11,9 @@ app = Flask(__name__)
 BASE_CV = load_base_cv()
 
 
-def _safe_filename(title: str, ext: str) -> str:
-    slug = re.sub(r"[^a-zA-Z0-9]+", "_", title).strip("_")[:45] or "Tailored"
-    return f"CV_Vasilija_Suljagic_{slug}.{ext}"
+def _safe_filename(cv: dict, title: str, ext: str) -> str:
+    # Change: use '<person name>-<role name> - CV <current month> <current year>.<ext>'
+    return f"{build_document_name(cv, title)}.{ext}"
 
 
 @app.route("/")
@@ -87,12 +87,12 @@ def api_export(fmt: str):
 
     fmt = fmt.lower()
     if fmt == "pdf":
-        data = export_pdf_bytes(cv)
+        data = export_pdf_bytes(cv, role_name=title)
         resp = send_file(
             io.BytesIO(data),
             mimetype="application/pdf",
             as_attachment=True,
-            download_name=_safe_filename(title, "pdf"),
+            download_name=_safe_filename(cv, title, "pdf"),
         )
         resp.headers["Cache-Control"] = "no-store"
         return resp
@@ -102,7 +102,7 @@ def api_export(fmt: str):
             io.BytesIO(data),
             mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             as_attachment=True,
-            download_name=_safe_filename(title, "docx"),
+            download_name=_safe_filename(cv, title, "docx"),
         )
         resp.headers["Cache-Control"] = "no-store"
         return resp

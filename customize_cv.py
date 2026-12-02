@@ -6,7 +6,7 @@ import os
 import re
 import sys
 
-from export import export_docx, export_pdf
+from export import build_document_name, export_docx, export_pdf
 from tailor import load_base_cv, tailor_cv
 
 
@@ -65,13 +65,13 @@ def main() -> int:
     analysis = result["analysis"]
 
     os.makedirs(args.output_dir, exist_ok=True)
-    slug = _slugify(analysis["detected_title"])
-    base_filename = f"CV_Vasilija_Suljagic_{slug}"
+    # Change: use '<person name>-<role name> - CV <current month> <current year>'
+    base_filename = build_document_name(cv, analysis["detected_title"])
 
     written = []
     if args.format in ("pdf", "both"):
         pdf_path = os.path.join(args.output_dir, f"{base_filename}.pdf")
-        export_pdf(cv, pdf_path)
+        export_pdf(cv, pdf_path, role_name=analysis["detected_title"])
         written.append(pdf_path)
 
     if args.format in ("docx", "both"):

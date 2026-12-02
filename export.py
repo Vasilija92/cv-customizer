@@ -1,7 +1,29 @@
+from datetime import datetime
 import html
 import io
 import re
+import unicodedata
 from typing import Any, Dict, List, Tuple
+
+
+def _ascii_clean(text: str) -> str:
+    """Transliterate diacritics to ASCII and strip filesystem-unsafe characters."""
+    normalized = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    cleaned = re.sub(r'[\\/:*?"<>|]+', " ", normalized)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def build_document_name(cv: Dict[str, Any], role_name: str = "") -> str:
+    """Build filename stem: '<person name>-<role name> - CV <current month> <current year>'."""
+    # Change: standardized exported CV filename format requested by user
+    person = _ascii_clean(cv.get("name") or "Candidate")
+    role = _ascii_clean(role_name)
+    if not role:
+        headline = cv.get("headline") or "Data Analyst"
+        role = _ascii_clean(headline.split("|")[0]) or "Data Analyst"
+    now = datetime.now()
+    month_year = now.strftime("%B %Y")
+    return f"{person}-{role} - CV {month_year}"
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -31,8 +53,9 @@ def _split_md_bold(text: str) -> List[Tuple[str, bool]]:
     return parts
 
 
-def render_cv_html(cv: Dict[str, Any]) -> str:
+def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
     """Render tailored CV dict to clean, ATS-friendly HTML matching Vasilija's 2-page layout."""
+    doc_title = build_document_name(cv, role_name)
     links_html = " &nbsp;|&nbsp; ".join(
         f'<a href="{html.escape(lnk["url"])}">{html.escape(lnk["label"])}</a>'
         for lnk in cv.get("links", [])
@@ -105,7 +128,7 @@ def render_cv_html(cv: Dict[str, Any]) -> str:
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>{html.escape(cv['name'])} - CV</title>
+<title>{html.escape(doc_title)}</title>
 <style>
   @page {{
     size: letter;
@@ -260,13 +283,13 @@ def render_cv_html(cv: Dict[str, Any]) -> str:
 """
 
 
-def export_pdf_bytes(cv: Dict[str, Any]) -> bytes:
-    html_str = render_cv_html(cv)
+def export_pdf_bytes(cv: Dict[str, Any], role_name: str = "") -> bytes:
+    html_str = render_cv_html(cv, role_name=role_name)
     return weasyprint.HTML(string=html_str).write_pdf()
 
 
-def export_pdf(cv: Dict[str, Any], output_path: str) -> str:
-    pdf_bytes = export_pdf_bytes(cv)
+def export_pdf(cv: Dict[str, Any], output_path: str, role_name: str = "") -> str:
+    pdf_bytes = export_pdf_bytes(cv, role_name=role_name)
     with open(output_path, "wb") as f:
         f.write(pdf_bytes)
     return output_path
