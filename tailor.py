@@ -532,3 +532,172 @@ def load_base_cv(path: str = None) -> Dict[str, Any]:
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cv_data.json")
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+def detect_company_name(job_text: str) -> str:
+    """Best-effort extraction of company name from a pasted job description."""
+    # Feature: extract company name for personalized motivation letter greeting
+    patterns = [
+        r"(?:company|organization|employer)\s*[:\-–]\s*([A-Z][A-Za-z0-9&.,'\-\s]{1,45}?)(?:\n|\.|,|$)",
+        r"(?:about|join)\s+([A-Z][A-Za-z0-9&'\-]{2,30}(?:\s+[A-Z][A-Za-z0-9&'\-]{1,20})?)\b",
+    ]
+    stopwords = {"our", "the", "a", "an", "this", "us", "we", "role", "position", "team", "data", "senior", "remote"}
+    for pat in patterns:
+        m = re.search(pat, job_text)
+        if m:
+            candidate = m.group(1).strip(" -–:|•.,")
+            words = candidate.split()
+            if words and words[0].lower() not in stopwords and len(candidate) <= 45:
+                return candidate
+    return ""
+
+
+def _llm_polish_letter(
+    letter_text: str,
+    job_text: str,
+    role_title: str,
+    api_key: str,
+    provider: str = "openai",
+) -> str:
+    """Optionally polish the motivation letter with OpenAI or Anthropic without inventing facts."""
+    prompt = (
+        "Polish the following motivation letter so it reads naturally and persuasively for the target job description.\n"
+        "STRICT RULES:\n"
+        "1. NEVER fabricate skills, tools, companies, metrics, or degrees not present in the draft.\n"
+        "2. Keep it concise (3–4 short paragraphs, under 320 words) so it fits cleanly on 1 page.\n"
+        "3. Return ONLY the plain-text motivation letter (greeting through sign-off), no commentary.\n\n"
+        f"TARGET ROLE: {role_title}\n"
+        f"JOB DESCRIPTION:\n{job_text[:3500]}\n\n"
+        f"DRAFT LETTER:\n{letter_text}"
+    )
+    try:
+        if provider == "anthropic":
+            req = urllib.request.Request(
+                "https://api.anthropic.com/v1/messages",
+                data=json.dumps({
+                    "model": "claude-3-5-sonnet-latest",
+                    "max_tokens": 900,
+                    "messages": [{"role": "user", "content": prompt}],
+                }).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "x-api-key": api_key,
+                    "anthropic-version": "2023-06-01",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                return data["content"][0]["text"].strip()
+        else:
+            req = urllib.request.Request(
+                "https://api.openai.com/v1/chat/completions",
+                data=json.dumps({
+                    "model": "gpt-4o-mini",
+                    "temperature": 0.3,
+                    "messages": [
+                        {"role": "system", "content": "You polish motivation letters concisely and never invent facts."},
+                        {"role": "user", "content": prompt},
+                    ],
+                }).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                return data["choices"][0]["message"]["content"].strip()
+    except Exception:
+        return letter_text
+
+
+def generate_motivation_letter(
+    base_cv: Dict[str, Any],
+    tailored_cv: Dict[str, Any],
+    analysis: Dict[str, Any],
+    job_text: str,
+    company_name: str = "",
+    use_llm: bool = False,
+    api_key: str = "",
+    provider: str = "openai",
+) -> Dict[str, Any]:
+    """Generate a personalized, fact-preserving motivation letter from the same job description."""
+    # Feature: personalized motivation letter grounded in Vasilija's real CV & matched JD priorities
+    role_title = analysis.get("detected_title") or "Data Analyst"
+    company = company_name.strip() or detect_company_name(job_text)
+    matched = analysis.get("matched_keywords") or []
+    focus_areas = analysis.get("focus_areas") or []
+
+    # Select top matched tools/skills for opening paragraph
+    top_skills = matched[:5] if matched else ["SQL", "Python", "Power BI", "Tableau", "AI"]
+    if len(top_skills) > 1:
+        skills_phrase = ", ".join(top_skills[:-1]) + f", and {top_skills[-1]}"
+    else:
+        skills_phrase = top_skills[0]
+
+    greeting = f"Dear {company} Hiring Team," if company else "Dear Hiring Manager,"
+    org_ref = company if company else "your organization"
+
+    # Paragraph 1: Role motivation & core value proposition
+    p1 = (
+        f"I am writing to express my strong interest in the {role_title} position at {org_ref}. "
+        f"With 6 years of experience turning complex datasets into actionable business decisions across "
+        f"FMCG, telecommunications, banking, and hospitality, I bring hands-on expertise in {skills_phrase} "
+        f"and a track record of translating analytical findings into clear recommendations for non-technical stakeholders."
+    )
+
+    # Paragraph 2: Connect top-ranked real experience bullets to the JD's focus areas
+    vox_bullets = tailored_cv["experience"][0]["bullets"]
+    top_vox_1 = _strip_bold(vox_bullets[0]).rstrip(".")
+    top_vox_2 = _strip_bold(vox_bullets[1]).rstrip(".")
+    focus_clause = ""
+    if focus_areas:
+        focus_clause = f" In particular, your focus on {' and '.join(focus_areas[:2]).lower()} aligns directly with my recent work."
+    p2 = (
+        f"Most recently as a Data Analyst on the BI team at Vox Code, I {top_vox_1[0].lower() + top_vox_1[1:]} "
+        f"and {top_vox_2[0].lower() + top_vox_2[1:]}.{focus_clause} "
+        f"Earlier at Brainwave Science, Inc. and Trizma Neuro, I standardized data inputs and reporting frameworks, "
+        f"maintained B2B dashboards, and delivered ad-hoc commercial analyses that strengthened client engagement and retention."
+    )
+
+    # Paragraph 3: Top 2 JD-matched client projects + academic/multilingual edge
+    proj_1 = tailored_cv["projects"][0]
+    proj_2 = tailored_cv["projects"][1]
+    proj_1_txt = _strip_bold(proj_1["text"]).rstrip(".")
+    proj_2_txt = _strip_bold(proj_2["text"]).rstrip(".")
+    p3 = (
+        f"My work is focused on measurable business impact. Highlights include partnering with {proj_1['client']} "
+        f"where I {proj_1_txt[0].lower() + proj_1_txt[1:]}, and with {proj_2['client']} where I "
+        f"{proj_2_txt[0].lower() + proj_2_txt[1:]}. "
+        f"This practical experience is backed by dual Master's degrees — an M.Sc. in Social Psychology from "
+        f"Tilburg University (Statistical Modeling, Hypothesis & A/B Testing) and an M.Sc. in International Business "
+        f"& Management from Middlesex University — as well as fluency in English, Serbian, and Russian (C1) and "
+        f"working proficiency in Dutch and German (B2)."
+    )
+
+    # Paragraph 4: Closing
+    p4 = (
+        f"I thrive in Agile, cross-functional, and remote/on-site environments (experienced with Asana/Jira) "
+        f"and would welcome the opportunity to bring this blend of analytical rigor, business context, and clear "
+        f"stakeholder communication to the {role_title} role. Thank you for your time and consideration — "
+        f"I look forward to discussing how I can contribute to {org_ref}."
+    )
+
+    body_text = f"{greeting}\n\n{p1}\n\n{p2}\n\n{p3}\n\n{p4}\n\nBest regards,\n{base_cv['name']}"
+
+    effective_key = api_key.strip() or (
+        os.environ.get("ANTHROPIC_API_KEY", "") if provider == "anthropic" else os.environ.get("OPENAI_API_KEY", "")
+    )
+    if use_llm and effective_key:
+        body_text = _llm_polish_letter(body_text, job_text, role_title, effective_key, provider)
+
+    return {
+        "name": base_cv["name"],
+        "headline": tailored_cv["headline"],
+        "email": base_cv["email"],
+        "location": base_cv["location"],
+        "links": copy.deepcopy(base_cv["links"]),
+        "role_title": role_title,
+        "company": company,
+        "body_text": body_text,
+    }

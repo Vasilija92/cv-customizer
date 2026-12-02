@@ -288,7 +288,11 @@
         </div>
       </div>
 
-      <button class="btn btn-primary" id="btn-tailor" onclick="runTailor()">Customize CV</button>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-primary" id="btn-tailor" onclick="runTailor()">Customize CV</button>
+        <!-- Feature: generate personalized motivation letter from the same Job Description / Prompt box -->
+        <button class="btn btn-secondary" id="btn-letter" style="width:100%;" onclick="runMotivationLetter()">Write Motivation Letter</button>
+      </div>
       <div class="status-msg" id="status-msg"></div>
 
       <div class="score-card" id="analysis-box" style="display:none;">
@@ -317,7 +321,9 @@
     <section class="panel">
       <div class="tabs">
         <button class="tab-btn active" id="tab-preview" onclick="switchTab('preview')">Live CV Preview</button>
-        <button class="tab-btn" id="tab-edit" onclick="switchTab('edit')">Quick Edit Before Export</button>
+        <button class="tab-btn" id="tab-edit" onclick="switchTab('edit')">Quick Edit CV</button>
+        <!-- Feature: Motivation Letter tab for preview, editing, copying, and PDF/DOCX export -->
+        <button class="tab-btn" id="tab-letter" onclick="switchTab('letter')">Motivation Letter</button>
       </div>
 
       <iframe id="preview-frame" class="preview-frame"></iframe>
@@ -334,6 +340,23 @@
 
         <button class="btn btn-primary" style="width:auto;" onclick="applyEdits()">Apply Edits to Preview</button>
       </div>
+
+      <div id="letter-area" class="editor-area">
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:10px;">
+          <div style="font-size:13px; color:var(--muted);">Personalized from the Job Description / Prompt box — edit freely before exporting.</div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-secondary" onclick="copyLetter()">Copy Text</button>
+            <button class="btn btn-secondary" onclick="downloadLetter('docx')">Download Letter DOCX</button>
+            <button class="btn btn-primary" style="width:auto;" onclick="downloadLetter('pdf')">Download Letter PDF</button>
+          </div>
+        </div>
+        <label for="edit-letter-body">Motivation Letter Text (editable)</label>
+        <textarea id="edit-letter-body" style="min-height:260px;" placeholder="Paste a job description on the left and click 'Write Motivation Letter' or 'Customize CV'..."></textarea>
+        <div style="margin-bottom:12px;">
+          <button class="btn btn-secondary" onclick="applyLetterEdits()">Update Letter Preview</button>
+        </div>
+        <iframe id="letter-preview-frame" class="preview-frame" style="height:560px;"></iframe>
+      </div>
     </section>
   </main>
 
@@ -343,6 +366,8 @@
 
   <script>
     let currentCv = null;
+    // Feature: store generated motivation letter state alongside tailored CV
+    let currentLetter = null;
     // Change: default role name uses clean space (no underscore) for '<person>-<role> - CV <month> <year>'
     let currentTitle = "Data Analyst";
 
@@ -373,19 +398,31 @@
 
     function switchTab(tab) {
       const isPreview = tab === "preview";
+      const isEdit = tab === "edit";
+      const isLetter = tab === "letter";
       document.getElementById("tab-preview").classList.toggle("active", isPreview);
-      document.getElementById("tab-edit").classList.toggle("active", !isPreview);
+      document.getElementById("tab-edit").classList.toggle("active", isEdit);
+      document.getElementById("tab-letter").classList.toggle("active", isLetter);
       document.getElementById("preview-frame").style.display = isPreview ? "block" : "none";
-      document.getElementById("editor-area").classList.toggle("active", !isPreview);
-      if (!isPreview && currentCv) {
+      document.getElementById("editor-area").classList.toggle("active", isEdit);
+      document.getElementById("letter-area").classList.toggle("active", isLetter);
+      if (isEdit && currentCv) {
         document.getElementById("edit-headline").value = currentCv.headline;
         document.getElementById("edit-summary").value = currentCv.summary_text;
         document.getElementById("edit-skills").value = (currentCv.core_skills || []).join("\n");
+      }
+      if (isLetter && currentLetter) {
+        document.getElementById("edit-letter-body").value = currentLetter.body_text || "";
       }
     }
 
     function renderPreview(htmlStr) {
       const iframe = document.getElementById("preview-frame");
+      iframe.srcdoc = htmlStr;
+    }
+
+    function renderLetterPreview(htmlStr) {
+      const iframe = document.getElementById("letter-preview-frame");
       iframe.srcdoc = htmlStr;
     }
 
@@ -435,13 +472,118 @@
         currentTitle = data.analysis.detected_title;
         renderPreview(data.html);
         renderAnalysis(data.analysis);
+        // Feature: populate motivation letter tab automatically when customizing CV
+        if (data.letter) {
+          currentLetter = data.letter;
+          document.getElementById("edit-letter-body").value = currentLetter.body_text || "";
+          renderLetterPreview(data.letter_html);
+        }
         switchTab("preview");
-        status.textContent = "Ready — preview updated. You can edit or download PDF/DOCX.";
+        status.textContent = "Ready — CV & Motivation Letter updated. Edit or download PDF/DOCX.";
       } catch (err) {
         status.textContent = "Error: " + err.message;
       } finally {
         btn.disabled = false;
       }
+    }
+
+    async function runMotivationLetter() {
+      // Feature: generate personalized motivation letter directly from the same Job Description / Prompt box
+      const jobText = document.getElementById("job-text").value.trim();
+      const jobTitle = document.getElementById("job-title").value.trim();
+      const status = document.getElementById("status-msg");
+      if (!jobText) {
+        status.textContent = "Please paste a job role or description first.";
+        return;
+      }
+      const btn = document.getElementById("btn-letter");
+      btn.disabled = true;
+      status.textContent = "Writing personalized motivation letter...";
+      try {
+        const res = await fetch("/api/motivation-letter", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            job_text: jobText,
+            job_title: jobTitle,
+            use_llm: document.getElementById("use-llm").checked,
+            provider: document.getElementById("llm-provider").value,
+            api_key: document.getElementById("api-key").value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to generate motivation letter");
+        currentCv = data.cv;
+        currentLetter = data.letter;
+        currentTitle = data.analysis.detected_title;
+        renderPreview(data.html);
+        renderAnalysis(data.analysis);
+        document.getElementById("edit-letter-body").value = currentLetter.body_text || "";
+        renderLetterPreview(data.letter_html);
+        switchTab("letter");
+        status.textContent = "Motivation letter ready — edit, copy, or download PDF/DOCX.";
+      } catch (err) {
+        status.textContent = "Error: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function applyLetterEdits() {
+      if (!currentLetter) return;
+      currentLetter.body_text = document.getElementById("edit-letter-body").value.trim();
+      const res = await fetch("/api/preview-letter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ letter: currentLetter, title: currentTitle })
+      });
+      const data = await res.json();
+      if (data.letter_html) renderLetterPreview(data.letter_html);
+    }
+
+    async function copyLetter() {
+      const txt = document.getElementById("edit-letter-body").value.trim();
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        document.getElementById("status-msg").textContent = "Motivation letter copied to clipboard.";
+      } catch (e) {
+        document.getElementById("status-msg").textContent = "Select and copy the text from the editor box.";
+      }
+    }
+
+    async function downloadLetter(fmt) {
+      const status = document.getElementById("status-msg");
+      if (!currentLetter) {
+        status.textContent = "Generate a motivation letter first.";
+        return;
+      }
+      // Sync any live text edits before exporting
+      currentLetter.body_text = document.getElementById("edit-letter-body").value.trim();
+      status.textContent = `Preparing Motivation Letter ${fmt.toUpperCase()} download...`;
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = "/api/export-letter/" + fmt;
+      form.style.display = "none";
+
+      const letterInput = document.createElement("input");
+      letterInput.type = "hidden";
+      letterInput.name = "letter_json";
+      letterInput.value = JSON.stringify(currentLetter);
+      form.appendChild(letterInput);
+
+      const titleInput = document.createElement("input");
+      titleInput.type = "hidden";
+      titleInput.name = "title";
+      titleInput.value = currentTitle || "Data Analyst";
+      form.appendChild(titleInput);
+
+      document.body.appendChild(form);
+      form.submit();
+      setTimeout(() => {
+        form.remove();
+        status.textContent = `Motivation Letter ${fmt.toUpperCase()} download started.`;
+      }, 1200);
     }
 
     async function applyEdits() {

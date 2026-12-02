@@ -591,3 +591,204 @@ def export_docx(cv: Dict[str, Any], output_path: str) -> str:
     with open(output_path, "wb") as f:
         f.write(data)
     return output_path
+
+
+def build_letter_document_name(letter: Dict[str, Any], role_name: str = "") -> str:
+    """Build filename stem: '<person name>-<role name> - Motivation Letter <current month> <current year>'."""
+    # Feature: matching naming convention for exported motivation letters
+    person = _ascii_clean(letter.get("name") or "Candidate")
+    role = _ascii_clean(role_name or letter.get("role_title") or "Data Analyst")
+    month_year = datetime.now().strftime("%B %Y")
+    return f"{person}-{role} - Motivation Letter {month_year}"
+
+
+def render_letter_html(letter: Dict[str, Any], role_name: str = "") -> str:
+    """Render personalized motivation letter to clean 1-page HTML matching Vasilija's CV styling."""
+    # Feature: 1-page Verdana motivation letter template matching CV visual identity
+    doc_title = build_letter_document_name(letter, role_name)
+    date_str = datetime.now().strftime("%B %d, %Y")
+    links_html = " &nbsp;|&nbsp; ".join(
+        f'<a href="{html.escape(lnk["url"])}">{html.escape(lnk["label"])}</a>'
+        for lnk in letter.get("links", [])
+    )
+    paragraphs = [p.strip() for p in (letter.get("body_text") or "").split("\n\n") if p.strip()]
+    body_html = "\n".join(
+        "<p>" + html.escape(p).replace("\n", "<br>") + "</p>"
+        for p in paragraphs
+    )
+    role_display = html.escape(role_name or letter.get("role_title") or "Data Analyst")
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{html.escape(doc_title)}</title>
+<style>
+  @page {{
+    size: letter;
+    margin: 0.65in 0.72in 0.65in 0.72in;
+  }}
+  * {{ box-sizing: border-box; }}
+  body {{
+    font-family: Verdana, "DejaVu Sans", Arial, sans-serif;
+    color: #222222;
+    font-size: 9.5pt;
+    line-height: 1.55;
+    margin: 0;
+    padding: 0;
+  }}
+  .header {{
+    margin-bottom: 10pt;
+  }}
+  .name {{
+    font-size: 15pt;
+    font-weight: 700;
+    margin: 0 0 4pt 0;
+  }}
+  .headline {{
+    font-size: 9.5pt;
+    font-weight: 700;
+    margin: 0 0 3pt 0;
+  }}
+  .contact, .links {{
+    font-size: 9pt;
+    margin: 0 0 2pt 0;
+  }}
+  .links a {{
+    color: #1155cc;
+    text-decoration: underline;
+  }}
+  hr.divider {{
+    border: none;
+    border-top: 1px solid #d4d4d4;
+    margin: 10pt 0 14pt 0;
+  }}
+  .meta-row {{
+    display: flex;
+    justify-content: space-between;
+    font-size: 9pt;
+    color: #444444;
+    margin-bottom: 14pt;
+  }}
+  .subject {{
+    font-weight: 700;
+    color: #222222;
+  }}
+  p {{
+    margin: 0 0 11pt 0;
+    text-align: left;
+  }}
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="name">{html.escape(letter['name'])}</div>
+    <div class="headline">{html.escape(letter.get('headline', ''))}</div>
+    <div class="contact">{html.escape(letter.get('email', ''))} &nbsp;|&nbsp; {html.escape(letter.get('location', ''))}</div>
+    <div class="links">{links_html}</div>
+  </div>
+  <hr class="divider">
+  <div class="meta-row">
+    <div class="subject">Application: {role_display}</div>
+    <div>{html.escape(date_str)}</div>
+  </div>
+  {body_html}
+</body>
+</html>
+"""
+
+
+def export_letter_pdf_bytes(letter: Dict[str, Any], role_name: str = "") -> bytes:
+    html_str = render_letter_html(letter, role_name=role_name)
+    return weasyprint.HTML(string=html_str).write_pdf()
+
+
+def export_letter_pdf(letter: Dict[str, Any], output_path: str, role_name: str = "") -> str:
+    data = export_letter_pdf_bytes(letter, role_name=role_name)
+    with open(output_path, "wb") as f:
+        f.write(data)
+    return output_path
+
+
+def export_letter_docx_bytes(letter: Dict[str, Any], role_name: str = "") -> bytes:
+    """Export personalized motivation letter as an editable DOCX matching CV styling."""
+    # Feature: DOCX export for personalized motivation letter
+    doc = Document()
+    for section in doc.sections:
+        section.page_width = Inches(8.5)
+        section.page_height = Inches(11.0)
+        section.top_margin = Inches(0.65)
+        section.bottom_margin = Inches(0.65)
+        section.left_margin = Inches(0.72)
+        section.right_margin = Inches(0.72)
+
+    dark = RGBColor(0x22, 0x22, 0x22)
+    muted = RGBColor(0x44, 0x44, 0x44)
+
+    p_name = doc.add_paragraph()
+    p_name.paragraph_format.space_after = Pt(3)
+    r = p_name.add_run(letter["name"])
+    r.bold = True
+    r.font.name = "Verdana"
+    r.font.size = Pt(15)
+    r.font.color.rgb = dark
+
+    p_head = doc.add_paragraph()
+    p_head.paragraph_format.space_after = Pt(2)
+    r = p_head.add_run(letter.get("headline", ""))
+    r.bold = True
+    r.font.name = "Verdana"
+    r.font.size = Pt(9.5)
+    r.font.color.rgb = dark
+
+    p_contact = doc.add_paragraph()
+    p_contact.paragraph_format.space_after = Pt(2)
+    r = p_contact.add_run(f"{letter.get('email', '')}  |  {letter.get('location', '')}")
+    r.font.name = "Verdana"
+    r.font.size = Pt(9)
+    r.font.color.rgb = dark
+
+    p_links = doc.add_paragraph()
+    p_links.paragraph_format.space_after = Pt(8)
+    for idx, lnk in enumerate(letter.get("links", [])):
+        if idx > 0:
+            sep = p_links.add_run("  |  ")
+            sep.font.name = "Verdana"
+            sep.font.size = Pt(9)
+            sep.font.color.rgb = dark
+        _add_hyperlink(p_links, lnk["label"], lnk["url"])
+    _add_bottom_border(p_links)
+
+    p_meta = doc.add_paragraph()
+    p_meta.paragraph_format.space_before = Pt(8)
+    p_meta.paragraph_format.space_after = Pt(10)
+    r_subj = p_meta.add_run(f"Application: {role_name or letter.get('role_title', 'Data Analyst')}   |   ")
+    r_subj.bold = True
+    r_subj.font.name = "Verdana"
+    r_subj.font.size = Pt(9.2)
+    r_subj.font.color.rgb = dark
+    r_date = p_meta.add_run(datetime.now().strftime("%B %d, %Y"))
+    r_date.font.name = "Verdana"
+    r_date.font.size = Pt(9)
+    r_date.font.color.rgb = muted
+
+    for block in [p.strip() for p in (letter.get("body_text") or "").split("\n\n") if p.strip()]:
+        p = doc.add_paragraph()
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(9)
+        p.paragraph_format.line_spacing = 1.25
+        run = p.add_run(block)
+        run.font.name = "Verdana"
+        run.font.size = Pt(9.5)
+        run.font.color.rgb = dark
+
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def export_letter_docx(letter: Dict[str, Any], output_path: str, role_name: str = "") -> str:
+    data = export_letter_docx_bytes(letter, role_name=role_name)
+    with open(output_path, "wb") as f:
+        f.write(data)
+    return output_path

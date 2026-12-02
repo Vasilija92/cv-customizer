@@ -3,8 +3,17 @@ import os
 import re
 from flask import Flask, jsonify, render_template, request, send_file
 
-from export import build_document_name, export_docx_bytes, export_pdf_bytes, render_cv_html
-from tailor import load_base_cv, tailor_cv
+from export import (
+    build_document_name,
+    build_letter_document_name,
+    export_docx_bytes,
+    export_letter_docx_bytes,
+    export_letter_pdf_bytes,
+    export_pdf_bytes,
+    render_cv_html,
+    render_letter_html,
+)
+from tailor import generate_motivation_letter, load_base_cv, tailor_cv
 
 app = Flask(__name__)
 
@@ -52,11 +61,72 @@ def api_tailor():
         api_key=api_key,
         provider=provider,
     )
+    # Feature: automatically generate personalized motivation letter from the same job description
+    letter = generate_motivation_letter(
+        base_cv=BASE_CV,
+        tailored_cv=result["cv"],
+        analysis=result["analysis"],
+        job_text=job_text,
+        use_llm=use_llm,
+        api_key=api_key,
+        provider=provider,
+    )
     return jsonify({
         "cv": result["cv"],
-        "html": render_cv_html(result["cv"]),
+        "html": render_cv_html(result["cv"], role_name=result["analysis"]["detected_title"]),
         "analysis": result["analysis"],
+        "letter": letter,
+        "letter_html": render_letter_html(letter, role_name=result["analysis"]["detected_title"]),
     })
+
+
+@app.route("/api/motivation-letter", methods=["POST"])
+def api_motivation_letter():
+    # Feature: dedicated endpoint to generate/regenerate personalized motivation letter from the JD box
+    payload = request.get_json(force=True) or {}
+    job_text = (payload.get("job_text") or "").strip()
+    job_title = (payload.get("job_title") or "").strip()
+    company_name = (payload.get("company_name") or "").strip()
+    use_llm = bool(payload.get("use_llm", False))
+    api_key = (payload.get("api_key") or "").strip()
+    provider = (payload.get("provider") or "openai").strip().lower()
+
+    if not job_text:
+        return jsonify({"error": "Please paste a job role or job description."}), 400
+
+    result = tailor_cv(
+        base_cv=BASE_CV,
+        job_text=job_text,
+        job_title=job_title,
+        use_llm=False,
+    )
+    letter = generate_motivation_letter(
+        base_cv=BASE_CV,
+        tailored_cv=result["cv"],
+        analysis=result["analysis"],
+        job_text=job_text,
+        company_name=company_name,
+        use_llm=use_llm,
+        api_key=api_key,
+        provider=provider,
+    )
+    return jsonify({
+        "cv": result["cv"],
+        "html": render_cv_html(result["cv"], role_name=result["analysis"]["detected_title"]),
+        "analysis": result["analysis"],
+        "letter": letter,
+        "letter_html": render_letter_html(letter, role_name=result["analysis"]["detected_title"]),
+    })
+
+
+@app.route("/api/preview-letter", methods=["POST"])
+def api_preview_letter():
+    payload = request.get_json(force=True) or {}
+    letter = payload.get("letter")
+    title = payload.get("title") or ""
+    if not letter:
+        return jsonify({"error": "Missing motivation letter payload."}), 400
+    return jsonify({"letter_html": render_letter_html(letter, role_name=title)})
 
 
 @app.route("/api/preview", methods=["POST"])
@@ -103,6 +173,47 @@ def api_export(fmt: str):
             mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             as_attachment=True,
             download_name=_safe_filename(cv, title, "docx"),
+        )
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    return jsonify({"error": "Unsupported format. Use pdf or docx."}), 400
+
+
+@app.route("/api/export-letter/<fmt>", methods=["POST"])
+def api_export_letter(fmt: str):
+    # Feature: native form/JSON POST export for motivation letter PDF & DOCX
+    if request.is_json:
+        payload = request.get_json(silent=True) or {}
+        letter = payload.get("letter")
+        title = payload.get("title") or ""
+    else:
+        import json as _json
+        raw_letter = request.form.get("letter_json", "")
+        letter = _json.loads(raw_letter) if raw_letter else None
+        title = request.form.get("title") or ""
+
+    if not letter:
+        return jsonify({"error": "Missing motivation letter payload."}), 400
+
+    fmt = fmt.lower()
+    filename = f"{build_letter_document_name(letter, title)}.{fmt}"
+    if fmt == "pdf":
+        data = export_letter_pdf_bytes(letter, role_name=title)
+        resp = send_file(
+            io.BytesIO(data),
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name=filename,
+        )
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    if fmt == "docx":
+        data = export_letter_docx_bytes(letter, role_name=title)
+        resp = send_file(
+            io.BytesIO(data),
+            mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            as_attachment=True,
+            download_name=filename,
         )
         resp.headers["Cache-Control"] = "no-store"
         return resp

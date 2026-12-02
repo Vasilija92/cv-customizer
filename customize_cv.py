@@ -6,8 +6,15 @@ import os
 import re
 import sys
 
-from export import build_document_name, export_docx, export_pdf
-from tailor import load_base_cv, tailor_cv
+from export import (
+    build_document_name,
+    build_letter_document_name,
+    export_docx,
+    export_letter_docx,
+    export_letter_pdf,
+    export_pdf,
+)
+from tailor import generate_motivation_letter, load_base_cv, tailor_cv
 
 
 def _slugify(text: str) -> str:
@@ -39,6 +46,8 @@ def main() -> int:
     )
     parser.add_argument("--llm", action="store_true", help="Use OpenAI/Anthropic API to polish wording (requires API key env var).")
     parser.add_argument("--provider", choices=["openai", "anthropic"], default="openai", help="LLM provider when --llm is set.")
+    parser.add_argument("--letter", action="store_true", help="Also generate a personalized motivation letter (PDF/DOCX).")
+    parser.add_argument("--company", type=str, default="", help="Optional company name for the motivation letter.")
 
     args = parser.parse_args()
 
@@ -78,6 +87,27 @@ def main() -> int:
         docx_path = os.path.join(args.output_dir, f"{base_filename}.docx")
         export_docx(cv, docx_path)
         written.append(docx_path)
+
+    # Feature: optionally generate personalized motivation letter alongside CV
+    if args.letter:
+        letter = generate_motivation_letter(
+            base_cv=base_cv,
+            tailored_cv=cv,
+            analysis=analysis,
+            job_text=job_text,
+            company_name=args.company,
+            use_llm=args.llm,
+            provider=args.provider,
+        )
+        letter_base = build_letter_document_name(letter, analysis["detected_title"])
+        if args.format in ("pdf", "both"):
+            l_pdf = os.path.join(args.output_dir, f"{letter_base}.pdf")
+            export_letter_pdf(letter, l_pdf, role_name=analysis["detected_title"])
+            written.append(l_pdf)
+        if args.format in ("docx", "both"):
+            l_docx = os.path.join(args.output_dir, f"{letter_base}.docx")
+            export_letter_docx(letter, l_docx, role_name=analysis["detected_title"])
+            written.append(l_docx)
 
     print(f"Detected Role : {analysis['detected_title']}")
     print(f"ATS Match     : {analysis['match_score']}%")
