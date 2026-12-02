@@ -80,9 +80,45 @@
   ],
   "experience": [
     {
+      "company": "Independent Analytics & Consulting",
+      "role": "Data Analyst / Analytics Engineer",
+      "dates": "June 2026 – Present",
+      "subtitle": "Developing end-to-end analytics solutions, transforming raw data into actionable business insights.",
+      "bullets": [
+        {
+          "text": "**Pricing Intelligence (Bambi):** FMCG price intelligence, web scraping, Python data processing, and Power BI analytics.",
+          "keywords": ["fmcg", "pricing", "web scraping", "python", "power bi", "analytics", "bs4", "data processing", "etl"]
+        },
+        {
+          "text": "**Competitor Overview (consulting company):** Interactive Power BI sales dashboards, star-schema modeling, DAX, KPI tracking, revenue, and profitability analysis across 12K+ sales records.",
+          "keywords": ["power bi", "dax", "star-schema", "data modeling", "dashboard", "dashboards", "kpi", "sales", "revenue", "profitability", "bi", "consulting"]
+        },
+        {
+          "text": "**Customer Churn Analysis (major telecommunications company):** Customer behavior insights and interactive analytical application development.",
+          "keywords": ["churn", "retention", "telecom", "telecommunications", "customer", "behavior", "interactive", "application", "predictive", "python"]
+        },
+        {
+          "text": "**Python / SQL in Business Series:** Practical exercises translating SQL queries into Python/pandas workflows.",
+          "keywords": ["python", "sql", "pandas", "workflow", "data analysis", "transformation", "analytics engineer"]
+        },
+        {
+          "text": "**Data Quality Series (Going to the Source):** Improving data collection by tackling psychological biases and reducing opportunity costs.",
+          "keywords": ["data quality", "data governance", "data collection", "research", "psychology", "optimization", "validation"]
+        },
+        {
+          "text": "Advising **B2B clients** on analytical approaches, data interpretation, KPI development, and data-driven decision-making.",
+          "keywords": ["b2b", "client", "consulting", "stakeholder", "kpi", "decision making", "advisory", "strategy", "communication"]
+        },
+        {
+          "text": "**Core tools:** SQL, Python (Pandas, NumPy, Matplotlib), Power BI, DAX, Power Query, web scraping, and data visualization.",
+          "keywords": ["sql", "python", "pandas", "numpy", "matplotlib", "power bi", "dax", "power query", "web scraping", "visualization"]
+        }
+      ]
+    },
+    {
       "company": "Vox Code",
       "role": "Data Analyst (BI team)",
-      "dates": "Aug 2024 – June 2026 (data/AI project completed successfully, present: developing personal data/AI projects)",
+      "dates": "Aug 2024 – June 2026 (data/AI project completed successfully)",
       "bullets": [
         {
           "text": "**Evaluated AI output**, presented **AI insights** / major statistical findings to **multiple remote non-technical stakeholders**.",

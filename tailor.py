@@ -12,9 +12,10 @@ CV_SKILL_ALIASES: Dict[str, List[str]] = {
     "Python": [r"\bpython\b", r"\bpandas\b", r"\bnumpy\b", r"\bscikit-learn\b", r"\bsklearn\b", r"\bscipy\b", r"\bmatplotlib\b", r"\bseaborn\b", r"\bbs4\b", r"\bbeautifulsoup\b"],
     "R": [r"\br\b(?=\s*[,/&|)\.]|\s+programming|\s+studio)", r"\brstudio\b"],
     "SPSS": [r"\bspss\b"],
-    "Power BI": [r"\bpower\s*bi\b", r"\bpowerbi\b", r"\bdax\b", r"\bmdax\b"],
+    "Power BI": [r"\bpower\s*bi\b", r"\bpowerbi\b", r"\bdax\b", r"\bmdax\b", r"\bpower\s*query\b", r"\bstar[\s\-]schema\b"],
     "Tableau": [r"\btableau\b"],
     "Excel": [r"\bexcel\b", r"\bspreadsheets?\b", r"\bpivot\s*tables?\b"],
+    "Web Scraping": [r"\bweb\s*scraping\b", r"\bscraping\b", r"\bbeautifulsoup\b", r"\bbs4\b"],
     "Generative AI / LLMs": [r"\bgenerative\s*ai\b", r"\bgenai\b", r"\bllms?\b", r"\blarge\s+language\s+models?\b", r"\bchatgpt\b", r"\bclaude\b", r"\bperplexity\b", r"\bprompt(?:ing)?\b", r"\bai\s+evaluation\b"],
     "Machine Learning": [r"\bmachine\s+learning\b", r"\bml\b", r"\bpredictive\s+model(?:ing|ling)?\b", r"\bregression\b", r"\bfeature\s+engineering\b", r"\bmodel\s+training\b"],
     "AI": [r"\bai\b", r"\bartificial\s+intelligence\b"],
@@ -443,19 +444,29 @@ def tailor_cv(
     if top_skill_names:
         changes_summary.append(f"Prioritized top Core Skills: {', '.join(top_skill_names)}.")
 
-    # 2. Reorder Experience bullets within each role by JD relevance
+    # 2. Reorder Experience bullets within each role by JD relevance (keep 'Core tools:' bullet last if present)
     for exp in base_cv["experience"]:
         scored_bullets = []
+        core_tools_bullet = None
         for idx, b in enumerate(exp["bullets"]):
+            if b["text"].startswith("**Core tools:**"):
+                core_tools_bullet = b["text"]
+                continue
             score = _score_keywords(b["keywords"], job_lower, job_tokens)
             scored_bullets.append((score, idx, b["text"]))
         scored_bullets.sort(key=lambda x: (-x[0], x[1]))
-        tailored["experience"].append({
+        ordered_bullets = [txt for _, _, txt in scored_bullets]
+        if core_tools_bullet is not None:
+            ordered_bullets.append(core_tools_bullet)
+        entry = {
             "company": exp["company"],
             "role": exp["role"],
             "dates": exp["dates"],
-            "bullets": [txt for _, _, txt in scored_bullets],
-        })
+            "bullets": ordered_bullets,
+        }
+        if exp.get("subtitle"):
+            entry["subtitle"] = exp["subtitle"]
+        tailored["experience"].append(entry)
     changes_summary.append("Reordered achievements inside each role to lead with the highest-matching bullets.")
 
     # 3. Reorder Projects & Impact by JD industry/keyword relevance
@@ -647,15 +658,17 @@ def generate_motivation_letter(
     )
 
     # Paragraph 2: Connect top-ranked real experience bullets to the JD's focus areas
-    vox_bullets = tailored_cv["experience"][0]["bullets"]
-    top_vox_1 = _strip_bold(vox_bullets[0]).rstrip(".")
-    top_vox_2 = _strip_bold(vox_bullets[1]).rstrip(".")
+    # Change: lead with latest Data Analyst / Analytics Engineer work plus Vox Code BI/AI background
+    latest_exp = tailored_cv["experience"][0]
+    vox_exp = tailored_cv["experience"][1] if len(tailored_cv["experience"]) > 1 else latest_exp
+    top_vox = _strip_bold(vox_exp["bullets"][0]).rstrip(".")
+    top_latest = _strip_bold(latest_exp["bullets"][0]).rstrip(".")
     focus_clause = ""
     if focus_areas:
         focus_clause = f" In particular, your focus on {' and '.join(focus_areas[:2]).lower()} aligns directly with my recent work."
     p2 = (
-        f"Most recently as a Data Analyst on the BI team at Vox Code, I {top_vox_1[0].lower() + top_vox_1[1:]} "
-        f"and {top_vox_2[0].lower() + top_vox_2[1:]}.{focus_clause} "
+        f"Most recently as a {latest_exp['role']}, I have built end-to-end analytics solutions — including "
+        f"{top_latest} — and previously on the BI team at Vox Code I {top_vox[0].lower() + top_vox[1:]}.{focus_clause} "
         f"Earlier at Brainwave Science, Inc. and Trizma Neuro, I standardized data inputs and reporting frameworks, "
         f"maintained B2B dashboards, and delivered ad-hoc commercial analyses that strengthened client engagement and retention."
     )

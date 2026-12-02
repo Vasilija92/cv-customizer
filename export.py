@@ -70,6 +70,12 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
         bullets_html = "\n".join(
             f"<li>{_md_bold_to_html(b)}</li>" for b in exp.get("bullets", [])
         )
+        # Change: render optional role subtitle (used by June 2026 - Present entry)
+        subtitle_html = (
+            f'<div class="exp-subtitle">{html.escape(exp["subtitle"])}</div>'
+            if exp.get("subtitle")
+            else ""
+        )
         exp_blocks.append(
             f"""
             <div class="exp-item">
@@ -78,6 +84,7 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
                     <span class="sep">|</span>
                     <span class="dates">{html.escape(exp['dates'])}</span>
                 </div>
+                {subtitle_html}
                 <ul>
                     {bullets_html}
                 </ul>
@@ -130,9 +137,10 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
 <meta charset="UTF-8">
 <title>{html.escape(doc_title)}</title>
 <style>
+  /* Change: tightened margins/spacing and removed forced page break so CV stays strictly 2 pages with new role */
   @page {{
     size: letter;
-    margin: 0.48in 0.55in 0.48in 0.55in;
+    margin: 0.4in 0.48in 0.4in 0.48in;
   }}
   * {{
     box-sizing: border-box;
@@ -140,33 +148,33 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
   body {{
     font-family: Verdana, "DejaVu Sans", Arial, sans-serif;
     color: #222222;
-    font-size: 8.8pt;
-    line-height: 1.38;
+    font-size: 8.2pt;
+    line-height: 1.3;
     margin: 0;
     padding: 0;
   }}
   .header {{
-    margin-bottom: 8pt;
+    margin-bottom: 5pt;
   }}
   .name {{
-    font-size: 15pt;
+    font-size: 14pt;
     font-weight: 700;
-    margin: 0 0 6pt 0;
+    margin: 0 0 3pt 0;
     color: #222222;
   }}
   .headline {{
-    font-size: 9.5pt;
+    font-size: 8.8pt;
     font-weight: 700;
-    margin: 0 0 4pt 0;
-    color: #222222;
-  }}
-  .contact {{
-    font-size: 9pt;
     margin: 0 0 2pt 0;
     color: #222222;
   }}
+  .contact {{
+    font-size: 8.3pt;
+    margin: 0 0 1.5pt 0;
+    color: #222222;
+  }}
   .links {{
-    font-size: 9pt;
+    font-size: 8.3pt;
     margin: 0;
   }}
   .links a {{
@@ -176,12 +184,12 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
   hr.divider {{
     border: none;
     border-top: 1px solid #d4d4d4;
-    margin: 9pt 0 8pt 0;
+    margin: 6pt 0 5pt 0;
   }}
   h2 {{
-    font-size: 12.6pt;
+    font-size: 11pt;
     font-weight: 700;
-    margin: 0 0 6pt 0;
+    margin: 0 0 4pt 0;
     color: #222222;
     page-break-after: avoid;
   }}
@@ -190,21 +198,26 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
     text-align: left;
   }}
   ul {{
-    margin: 3pt 0 0 0;
-    padding-left: 16pt;
+    margin: 2pt 0 0 0;
+    padding-left: 14pt;
   }}
   li {{
-    margin-bottom: 2.2pt;
+    margin-bottom: 1.4pt;
   }}
   .exp-item {{
-    margin-bottom: 8pt;
+    margin-bottom: 5.5pt;
     page-break-inside: avoid;
   }}
   .exp-item:last-child {{
     margin-bottom: 0;
   }}
   .exp-header {{
-    margin-bottom: 3pt;
+    margin-bottom: 1.5pt;
+  }}
+  .exp-subtitle {{
+    font-style: italic;
+    color: #333333;
+    margin-bottom: 2pt;
   }}
   .dates {{
     font-style: italic;
@@ -215,14 +228,14 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
     color: #555555;
   }}
   .edu-item {{
-    margin-bottom: 6pt;
+    margin-bottom: 4pt;
     page-break-inside: avoid;
   }}
   .edu-item:last-child {{
     margin-bottom: 0;
   }}
   .edu-detail {{
-    margin-top: 1.5pt;
+    margin-top: 1pt;
   }}
   .page-break {{
     page-break-before: always;
@@ -358,10 +371,11 @@ def export_docx_bytes(cv: Dict[str, Any]) -> bytes:
     for section in doc.sections:
         section.page_width = Inches(8.5)
         section.page_height = Inches(11.0)
-        section.top_margin = Inches(0.5)
-        section.bottom_margin = Inches(0.5)
-        section.left_margin = Inches(0.55)
-        section.right_margin = Inches(0.55)
+        # Change: tightened DOCX margins & typography so expanded CV stays cleanly at 2 pages
+        section.top_margin = Inches(0.38)
+        section.bottom_margin = Inches(0.38)
+        section.left_margin = Inches(0.48)
+        section.right_margin = Inches(0.48)
 
     dark = RGBColor(0x22, 0x22, 0x22)
 
@@ -468,17 +482,28 @@ def export_docx_bytes(cv: Dict[str, Any]) -> bytes:
         r3 = p_exp.add_run(exp["dates"])
         r3.italic = True
         r3.font.name = "Verdana"
-        r3.font.size = Pt(9)
+        r3.font.size = Pt(8.2)
         r3.font.color.rgb = dark
+
+        if exp.get("subtitle"):
+            ps = doc.add_paragraph()
+            ps.paragraph_format.space_before = Pt(0)
+            ps.paragraph_format.space_after = Pt(1.5)
+            rs = ps.add_run(exp["subtitle"])
+            rs.italic = True
+            rs.font.name = "Verdana"
+            rs.font.size = Pt(8.1)
+            rs.font.color.rgb = dark
 
         for b in exp.get("bullets", []):
             pb = doc.add_paragraph(style="List Bullet")
             pb.paragraph_format.space_before = Pt(0)
-            pb.paragraph_format.space_after = Pt(1.5)
-            _append_md_runs(pb, b, font_size=8.8, color=dark)
+            pb.paragraph_format.space_after = Pt(1)
+            _append_md_runs(pb, b, font_size=8.1, color=dark)
 
-    # Projects & Impact (Page 2)
-    add_section_heading("Projects & Impact", page_break=True)
+    # Projects & Impact (flows naturally without forced page break to stay at 2 pages)
+    add_divider()
+    add_section_heading("Projects & Impact", page_break=False)
     for proj in cv.get("projects", []):
         p = doc.add_paragraph(style="List Bullet")
         p.paragraph_format.space_before = Pt(0)
