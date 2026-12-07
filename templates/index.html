@@ -264,6 +264,7 @@
         <button class="sample-btn" onclick="loadSample('ai')">Sample: AI Data Analyst</button>
         <button class="sample-btn" onclick="loadSample('bi')">Sample: BI Analyst (Banking)</button>
         <button class="sample-btn" onclick="loadSample('marketing')">Sample: Marketing Analyst</button>
+        <button class="sample-btn" onclick="loadSample('recruiter')">Sample: Recruiter (USA Market)</button>
       </div>
 
       <label for="job-title">Target Role Title (optional — auto-detected if blank)</label>
@@ -271,6 +272,17 @@
 
       <label for="job-text">Job Description / Prompt</label>
       <textarea id="job-text" placeholder="Paste the job posting or role requirements here..."></textarea>
+
+      <!-- Feature: Live Prompt lets user add specific experience/task to include in both CV & Motivation Letter -->
+      <label for="custom-prompt">Live Prompt: Extra Experience / Task to Include (optional)</label>
+      <textarea id="custom-prompt" style="min-height:82px;" placeholder="e.g. Built an interactive churn prediction app in Python &amp; Flask for 10K UK broadband customers (one per line for multiple items)..."></textarea>
+
+      <label for="custom-placement">Where to place Live Prompt in CV</label>
+      <select id="custom-placement">
+        <option value="latest_role">Latest Role (June 2026 – Present)</option>
+        <option value="projects">Projects &amp; Impact</option>
+        <option value="summary_and_role">Professional Summary + Latest Role</option>
+      </select>
 
       <div class="llm-box">
         <label class="llm-toggle" style="margin:0; text-transform:none; color:var(--text);">
@@ -383,6 +395,10 @@
       marketing: {
         title: "Marketing & Retention Data Analyst",
         text: `Role: Marketing & Retention Data Analyst\nAnalyze customer churn, retention, promotions, and sales impact across FMCG and B2B channels.\nRequirements:\n- Strong SQL, Python, R, and statistical modeling (A/B testing, regression, predictive modeling)\n- Marketing KPI tracking, interactive dashboards (Power BI / Tableau), and ad-hoc commercial analyses\n- Cross-functional collaboration with marketing and sales stakeholders\n- Nice to have: GA4, HubSpot`
+      },
+      recruiter: {
+        title: "Truck Driver Recruiter (USA Market)",
+        text: `Role: Truck Driver Recruiter for USA Market\nWe are hiring a proactive Truck Driver Recruiter for the USA market to source, cold call, screen, and onboard drivers.\nRequirements:\n- Excellent English communication, persuasive phone presence, and relationship building\n- Experience in BDR / outbound cold calling, follow-ups, and pipeline management\n- Strong understanding of human motivation, behavioral assessment, and retention\n- Remote collaboration with US operations teams`
       }
     };
 
@@ -461,6 +477,8 @@
           body: JSON.stringify({
             job_text: jobText,
             job_title: jobTitle,
+            custom_prompt: document.getElementById("custom-prompt").value.trim(),
+            custom_placement: document.getElementById("custom-placement").value,
             use_llm: document.getElementById("use-llm").checked,
             provider: document.getElementById("llm-provider").value,
             api_key: document.getElementById("api-key").value
@@ -506,6 +524,8 @@
           body: JSON.stringify({
             job_text: jobText,
             job_title: jobTitle,
+            custom_prompt: document.getElementById("custom-prompt").value.trim(),
+            custom_placement: document.getElementById("custom-placement").value,
             use_llm: document.getElementById("use-llm").checked,
             provider: document.getElementById("llm-provider").value,
             api_key: document.getElementById("api-key").value

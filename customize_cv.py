@@ -48,6 +48,14 @@ def main() -> int:
     parser.add_argument("--provider", choices=["openai", "anthropic"], default="openai", help="LLM provider when --llm is set.")
     parser.add_argument("--letter", action="store_true", help="Also generate a personalized motivation letter (PDF/DOCX).")
     parser.add_argument("--company", type=str, default="", help="Optional company name for the motivation letter.")
+    # Feature: Live Prompt CLI flags to include extra experience/tasks in CV & Motivation Letter
+    parser.add_argument("--include", type=str, default="", help="Extra experience or task to include in both CV and Motivation Letter.")
+    parser.add_argument(
+        "--placement",
+        choices=["latest_role", "projects", "summary_and_role"],
+        default="latest_role",
+        help="Where to place --include in the CV (default: latest_role).",
+    )
 
     args = parser.parse_args()
 
@@ -68,6 +76,8 @@ def main() -> int:
         job_title=args.title,
         use_llm=args.llm,
         provider=args.provider,
+        custom_prompt=args.include,
+        custom_placement=args.placement,
     )
 
     cv = result["cv"]
@@ -98,6 +108,7 @@ def main() -> int:
             company_name=args.company,
             use_llm=args.llm,
             provider=args.provider,
+            custom_prompt=args.include,
         )
         letter_base = build_letter_document_name(letter, analysis["detected_title"])
         if args.format in ("pdf", "both"):

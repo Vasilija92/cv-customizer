@@ -46,6 +46,9 @@ def api_tailor():
     payload = request.get_json(force=True) or {}
     job_text = (payload.get("job_text") or "").strip()
     job_title = (payload.get("job_title") or "").strip()
+    # Feature: accept Live Prompt experience/task to include in both CV and Motivation Letter
+    custom_prompt = (payload.get("custom_prompt") or "").strip()
+    custom_placement = (payload.get("custom_placement") or "latest_role").strip()
     use_llm = bool(payload.get("use_llm", False))
     api_key = (payload.get("api_key") or "").strip()
     provider = (payload.get("provider") or "openai").strip().lower()
@@ -60,8 +63,10 @@ def api_tailor():
         use_llm=use_llm,
         api_key=api_key,
         provider=provider,
+        custom_prompt=custom_prompt,
+        custom_placement=custom_placement,
     )
-    # Feature: automatically generate personalized motivation letter from the same job description
+    # Feature: automatically generate personalized motivation letter from the same job description + Live Prompt
     letter = generate_motivation_letter(
         base_cv=BASE_CV,
         tailored_cv=result["cv"],
@@ -70,6 +75,7 @@ def api_tailor():
         use_llm=use_llm,
         api_key=api_key,
         provider=provider,
+        custom_prompt=custom_prompt,
     )
     return jsonify({
         "cv": result["cv"],
@@ -82,11 +88,13 @@ def api_tailor():
 
 @app.route("/api/motivation-letter", methods=["POST"])
 def api_motivation_letter():
-    # Feature: dedicated endpoint to generate/regenerate personalized motivation letter from the JD box
+    # Feature: dedicated endpoint to generate/regenerate personalized motivation letter from the JD box + Live Prompt
     payload = request.get_json(force=True) or {}
     job_text = (payload.get("job_text") or "").strip()
     job_title = (payload.get("job_title") or "").strip()
     company_name = (payload.get("company_name") or "").strip()
+    custom_prompt = (payload.get("custom_prompt") or "").strip()
+    custom_placement = (payload.get("custom_placement") or "latest_role").strip()
     use_llm = bool(payload.get("use_llm", False))
     api_key = (payload.get("api_key") or "").strip()
     provider = (payload.get("provider") or "openai").strip().lower()
@@ -99,6 +107,8 @@ def api_motivation_letter():
         job_text=job_text,
         job_title=job_title,
         use_llm=False,
+        custom_prompt=custom_prompt,
+        custom_placement=custom_placement,
     )
     letter = generate_motivation_letter(
         base_cv=BASE_CV,
@@ -109,6 +119,7 @@ def api_motivation_letter():
         use_llm=use_llm,
         api_key=api_key,
         provider=provider,
+        custom_prompt=custom_prompt,
     )
     return jsonify({
         "cv": result["cv"],

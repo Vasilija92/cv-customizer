@@ -7,7 +7,49 @@ from typing import Any, Dict, List, Tuple
 
 
 # Canonical skills/concepts present in Vasilija's real background -> regex aliases
+# Change: expanded beyond data/AI to cover communication, social psychology, B2B/sales/outreach,
+# recruiting/people skills, US/international market experience, and training/enablement.
 CV_SKILL_ALIASES: Dict[str, List[str]] = {
+    # People, Recruiting, Sales & Communication strengths
+    "Communication & Stakeholder Relations": [
+        r"\bcommunication\b", r"\bcommunicating\b", r"\binterpersonal\b", r"\bverbal\b", r"\bwritten\b",
+        r"\bstakeholders?\b", r"\bc-suite\b", r"\bexecutive\b", r"\bnon-technical\b", r"\bpresentations?\b",
+        r"\bstorytelling\b", r"\bnegotiation\b", r"\bpersuasi(?:on|ve)\b", r"\brelationship\b",
+    ],
+    "Social Psychology & Human Behavior": [
+        r"\bsocial\s+psychology\b", r"\bpsychology\b", r"\bbehavioral\b", r"\bbehavioural\b",
+        r"\bhuman\s+behavior\b", r"\bcognitive\b", r"\bempathy\b", r"\bmotivation\b", r"\bbiases?\b",
+        r"\bassessment\b", r"\binterview(?:ing|s)?\b",
+    ],
+    "B2B Client Advisory & Commercial Strategy": [
+        r"\bb2b\b", r"\bsales\b", r"\bbdr\b", r"\bsdr\b", r"\bbusiness\s+development\b",
+        r"\bcold\s+call(?:ing|s)?\b", r"\boutbound\b", r"\blead\s+generation\b", r"\bprospecting\b",
+        r"\bcommercial\b", r"\bclient\s+relations?\b", r"\bclient\s+acquisition\b", r"\bbrand\s+ambassador\b",
+        r"\badvisory\b", r"\baccount\s+manag(?:er|ement)\b", r"\brevenue\b",
+    ],
+    "Talent Recruiting & Full-Lifecycle Coordination": [
+        r"\brecruit(?:er|ing|ment)\b", r"\btalent\s+acquisition\b", r"\bsourcing\b", r"\bsourcer\b",
+        r"\bhiring\b", r"\bcandidates?\b", r"\bscreening\b", r"\bpipeline\b", r"\bstaffing\b",
+        r"\bdriver\s+recruiter\b", r"\bonboarding\b", r"\bheadhunt(?:er|ing)\b", r"\bfollow[\-\s]ups?\b",
+    ],
+    "USA & International Remote Markets": [
+        r"\busa\b", r"\bu\.s\.(?:a\.)?\b", r"\bus\s+market\b", r"\bunited\s+states\b",
+        r"\bamerican\b", r"\binternational\b", r"\bremote\b", r"\benglish\b", r"\bmultilingual\b",
+        r"\bglobal\b", r"\bcross[\-\s]regional\b",
+    ],
+    "Training & Process Enablement": [
+        r"\btraining\b", r"\bcoaching\b", r"\benablement\b", r"\bstandardization\b",
+        r"\bprocess\s+improvement\b", r"\bconduct\b",
+    ],
+    "Customer Retention & CX": [
+        r"\bretention\b", r"\bchurn\b", r"\bengagement\b", r"\bcustomer\s+journey\b",
+        r"\bcustomer\s+satisfaction\b", r"\bcustomer\s+experience\b", r"\bclient\s+retention\b",
+    ],
+    "Agile & Cross-functional Collaboration": [
+        r"\bagile\b", r"\bscrum\b", r"\bjira\b", r"\basana\b", r"\bcross-functional\b",
+        r"\bcross-team\b", r"\bproject\s+management\b", r"\blifecycle\b",
+    ],
+    # Data, BI, AI & Technical strengths
     "SQL": [r"\bsql\b", r"\bpostgresql\b", r"\bmysql\b", r"\btsql\b", r"\bquery(?:ing)?\b", r"\bdatabases?\b"],
     "Python": [r"\bpython\b", r"\bpandas\b", r"\bnumpy\b", r"\bscikit-learn\b", r"\bsklearn\b", r"\bscipy\b", r"\bmatplotlib\b", r"\bseaborn\b", r"\bbs4\b", r"\bbeautifulsoup\b"],
     "R": [r"\br\b(?=\s*[,/&|)\.]|\s+programming|\s+studio)", r"\brstudio\b"],
@@ -19,22 +61,19 @@ CV_SKILL_ALIASES: Dict[str, List[str]] = {
     "Generative AI / LLMs": [r"\bgenerative\s*ai\b", r"\bgenai\b", r"\bllms?\b", r"\blarge\s+language\s+models?\b", r"\bchatgpt\b", r"\bclaude\b", r"\bperplexity\b", r"\bprompt(?:ing)?\b", r"\bai\s+evaluation\b"],
     "Machine Learning": [r"\bmachine\s+learning\b", r"\bml\b", r"\bpredictive\s+model(?:ing|ling)?\b", r"\bregression\b", r"\bfeature\s+engineering\b", r"\bmodel\s+training\b"],
     "AI": [r"\bai\b", r"\bartificial\s+intelligence\b"],
-    "Data Governance": [r"\bdata\s+governance\b", r"\bgovernance\b", r"\bstandardization\b", r"\bdata\s+definitions?\b", r"\bcompliance\b"],
+    "Data Governance": [r"\bdata\s+governance\b", r"\bgovernance\b", r"\bdata\s+definitions?\b", r"\bcompliance\b"],
     "Data Privacy & Ethical AI": [r"\bdata\s+privacy\b", r"\bprivacy\b", r"\bgdpr\b", r"\bethical\s+ai\b", r"\bresponsible\s+ai\b", r"\bai\s+safety\b"],
     "EDA": [r"\beda\b", r"\bexploratory\s+data\s+analysis\b", r"\banomal(?:y|ies)\b", r"\binconsistenc(?:y|ies)\b"],
     "Data Cleaning & Wrangling": [r"\bdata\s+cleaning\b", r"\bdata\s+wrangling\b", r"\bdata\s+transformation\b", r"\bdata\s+validation\b", r"\bdata\s+quality\b", r"\bdata\s+preparation\b", r"\betl\b"],
     "KPI Dashboards & Reporting": [r"\bkpis?\b", r"\bdashboards?\b", r"\breporting\b", r"\bvisuali[sz]ation\b", r"\bbusiness\s+intelligence\b", r"\bbi\b", r"\bmetrics?\b"],
     "Statistical Analysis": [r"\bstatistical\b", r"\bstatistics\b", r"\bhypothesis\b", r"\ba/b\s*test(?:ing)?\b", r"\bexperimentation\b", r"\bresearch\s+methods?\b"],
-    "Marketing & Finance Analytics": [r"\bmarketing\b", r"\bfinance\b", r"\bfinancial\b", r"\bpromotions?\b", r"\bcampaigns?\b", r"\bsales\b", r"\bcommercial\b", r"\brevenue\b"],
-    "Customer Retention & CX": [r"\bretention\b", r"\bchurn\b", r"\bengagement\b", r"\bcustomer\s+journey\b", r"\bcustomer\s+satisfaction\b", r"\bcustomer\s+experience\b", r"\bb2b\b"],
-    "Stakeholder Communication": [r"\bstakeholders?\b", r"\bc-suite\b", r"\bexecutive\b", r"\bnon-technical\b", r"\bpresentations?\b", r"\bstorytelling\b", r"\bcommunication\b"],
-    "Agile & Cross-functional": [r"\bagile\b", r"\bscrum\b", r"\bjira\b", r"\basana\b", r"\bcross-functional\b", r"\bcross-team\b", r"\bremote\b"],
-    "Banking / Finance": [r"\bbanking\b", r"\bbank\b", r"\bfintech\b", r"\bfinance\b", r"\bfinancial\b"],
+    "Marketing & Finance Analytics": [r"\bmarketing\b", r"\bfinance\b", r"\bfinancial\b", r"\bpromotions?\b", r"\bcampaigns?\b"],
+    "Banking / Finance": [r"\bbanking\b", r"\bbank\b", r"\bfintech\b"],
     "Telecommunications": [r"\btelecom(?:munications?)?\b"],
     "FMCG / Retail": [r"\bfmcg\b", r"\bcpg\b", r"\bretail\b", r"\bconsumer\b", r"\bhospitality\b"],
 }
 
-# Common JD skills NOT in her base CV -> surfaced honestly in Gap Analysis only (never fabricated)
+# Common JD tools/requirements NOT in her base CV -> surfaced honestly in Gap Analysis only (never fabricated)
 EXTERNAL_GAP_KEYWORDS: Dict[str, List[str]] = {
     "Snowflake": [r"\bsnowflake\b"],
     "BigQuery": [r"\bbigquery\b"],
@@ -59,9 +98,14 @@ EXTERNAL_GAP_KEYWORDS: Dict[str, List[str]] = {
     "TensorFlow": [r"\btensorflow\b"],
     "LangChain": [r"\blangchain\b"],
     "Kafka": [r"\bkafka\b"],
+    "CDL / FMCSA / DOT Compliance": [r"\bcdl\b", r"\bfmcsa\b", r"\bdot\s+compliance\b", r"\btenstreet\b"],
+    "ATS (Greenhouse / Lever / Workday)": [r"\bgreenhouse\b", r"\blever\b", r"\bworkday\b", r"\bbullhorn\b"],
 }
 
 FOCUS_AREA_RULES: Dict[str, List[str]] = {
+    "Recruiting & Talent Acquisition": ["Talent Recruiting & Full-Lifecycle Coordination", "Communication & Stakeholder Relations", "Social Psychology & Human Behavior"],
+    "BDR, Outreach & B2B Sales": ["B2B Client Advisory & Commercial Strategy", "Communication & Stakeholder Relations", "Customer Retention & CX"],
+    "USA & International Markets": ["USA & International Remote Markets", "Communication & Stakeholder Relations"],
     "AI & Generative AI": ["Generative AI / LLMs", "Machine Learning", "AI"],
     "BI & Dashboarding": ["Power BI", "Tableau", "KPI Dashboards & Reporting", "SQL", "Excel"],
     "Marketing & Commercial Analytics": ["Marketing & Finance Analytics", "Customer Retention & CX", "KPI Dashboards & Reporting"],
@@ -74,10 +118,24 @@ FOCUS_AREA_RULES: Dict[str, List[str]] = {
 TITLE_PATTERNS = [
     # Fix: stop at period or newline so single-line "Role: Title. Requirements..." extracts only the title
     r"(?:job\s*title|role|position|title)\s*[:\-–]\s*([^.\n]+)",
-    r"(?:hiring|looking\s+for|seeking)\s+(?:a|an)\s+([A-Z][A-Za-z0-9/&,\-\s]{3,55}?)(?:\s+to\b|\s+who\b|\s+with\b|\.|,|\n|$)",
+    r"(?:hiring|looking\s+for|seeking)\s+(?:a|an)\s+([A-Z][A-Za-z0-9/&,\-\s]{3,60}?)(?:\s+to\b|\s+who\b|\s+with\b|\.|,|\n|$)",
 ]
 
 KNOWN_ROLE_TITLES = [
+    "Truck Driver Recruiter",
+    "Driver Recruiter",
+    "Technical Recruiter",
+    "Talent Acquisition Specialist",
+    "Recruiter",
+    "Business Development Representative",
+    "Sales Development Representative",
+    "BDR",
+    "SDR",
+    "Account Executive",
+    "Account Manager",
+    "Customer Success Manager",
+    "Client Relations Specialist",
+    "HR Specialist",
     "Senior AI Data Analyst",
     "AI Data Analyst",
     "AI Analyst",
@@ -87,6 +145,7 @@ KNOWN_ROLE_TITLES = [
     "BI Analyst",
     "Senior Data Analyst",
     "Lead Data Analyst",
+    "Analytics Engineer",
     "Marketing Data Analyst",
     "Marketing Analyst",
     "Product Data Analyst",
@@ -103,6 +162,20 @@ KNOWN_ROLE_TITLES = [
     "Data Analyst",
 ]
 
+PEOPLE_ROLE_TERMS = [
+    "recruiter", "recruiting", "recruitment", "talent", "sourcer", "sourcing", "hiring", "staffing",
+    "bdr", "sdr", "business development", "sales", "cold call", "cold calling", "outbound",
+    "account manager", "account executive", "customer success", "client relations", "hr",
+    "human resources", "people", "dispatcher", "logistics", "coordinator", "onboarding",
+    "psychology", "communication", "ambassador",
+]
+
+DATA_ROLE_TERMS = [
+    "data analyst", "data scientist", "bi analyst", "business intelligence", "analytics engineer",
+    "sql", "python", "power bi", "tableau", "machine learning", "generative ai", "llm", "eda",
+    "dax", "predictive modeling", "data governance", "data quality", "spss", "regression",
+]
+
 
 def _matches_any(text: str, patterns: List[str]) -> bool:
     return any(re.search(p, text, flags=re.IGNORECASE) for p in patterns)
@@ -117,13 +190,19 @@ def detect_job_title(job_text: str, override: str = "") -> str:
         m = re.search(pat, job_text, flags=re.IGNORECASE)
         if m:
             candidate = m.group(1).strip(" -–:|•")
-            if 3 <= len(candidate) <= 70:
+            if 3 <= len(candidate) <= 75:
                 return candidate
 
-    # Check if the first line looks like a standalone title (max 5 words)
-    if lines and len(lines[0]) <= 55 and len(lines[0].split()) <= 5 and not lines[0].endswith("."):
+    # Check if the first line looks like a standalone title (up to 9 words to allow e.g. "Truck Driver Recruiter for USA Market")
+    role_hints = [
+        "analyst", "scientist", "intelligence", "analytics", "data", "ai", "bi", "consultant",
+        "specialist", "manager", "lead", "recruiter", "recruiting", "talent", "bdr", "sdr",
+        "sales", "development", "representative", "executive", "coordinator", "advisor",
+        "officer", "associate", "engineer", "hr", "relations", "success", "sourcer", "dispatcher",
+    ]
+    if lines and len(lines[0]) <= 70 and len(lines[0].split()) <= 9 and not lines[0].endswith("."):
         first = lines[0].strip(" -–:|•#")
-        if any(w in first.lower() for w in ["analyst", "scientist", "intelligence", "analytics", "data", "ai", "bi", "consultant", "specialist", "manager", "lead"]):
+        if any(w in first.lower() for w in role_hints):
             return first
 
     # Fallback: look for known role titles in text
@@ -134,14 +213,44 @@ def detect_job_title(job_text: str, override: str = "") -> str:
     return "Data Analyst"
 
 
-def extract_job_profile(job_text: str, job_title_override: str = "") -> Dict[str, Any]:
+def detect_role_track(detected_title: str, job_text: str, custom_prompt: str = "") -> str:
+    """Classify whether the target role is 'recruiting', 'sales_bdr', or 'data_analytics'."""
+    # Fix: previously hardcoded to data_analytics; now pivots cleanly for recruiting/BDR/sales/people roles
+    combined = f"{detected_title}\n{job_text}\n{custom_prompt}".lower()
+    title_low = detected_title.lower()
+
+    recruiting_hits = sum(
+        1 for t in ["recruiter", "recruiting", "recruitment", "talent acquisition", "sourcer", "sourcing", "hiring", "candidates", "driver recruiter", "staffing"]
+        if t in combined
+    )
+    sales_hits = sum(
+        1 for t in ["bdr", "sdr", "business development", "cold call", "cold calling", "outbound", "lead generation", "sales", "prospecting", "account executive", "account manager", "client relations"]
+        if t in combined
+    )
+    data_hits = sum(1 for t in DATA_ROLE_TERMS if t in combined)
+
+    # Strong title signals win immediately
+    if any(t in title_low for t in ["recruiter", "recruiting", "recruitment", "talent", "sourcer", "hr", "human resources"]):
+        return "recruiting"
+    if any(t in title_low for t in ["bdr", "sdr", "business development", "sales", "account executive", "account manager", "customer success", "client relations"]):
+        return "sales_bdr"
+
+    people_total = recruiting_hits + sales_hits
+    if people_total > 0 and people_total >= data_hits:
+        return "recruiting" if recruiting_hits >= sales_hits else "sales_bdr"
+
+    return "data_analytics"
+
+
+def extract_job_profile(job_text: str, job_title_override: str = "", custom_prompt: str = "") -> Dict[str, Any]:
     detected_title = detect_job_title(job_text, job_title_override)
     combined = f"{detected_title}\n{job_text}"
-    lower = combined.lower()
+    combined_with_prompt = f"{combined}\n{custom_prompt}" if custom_prompt else combined
+    lower = combined_with_prompt.lower()
 
     matched_skills: List[str] = []
     for canonical, patterns in CV_SKILL_ALIASES.items():
-        if _matches_any(combined, patterns):
+        if _matches_any(combined_with_prompt, patterns):
             matched_skills.append(canonical)
 
     missing_skills: List[str] = []
@@ -149,8 +258,8 @@ def extract_job_profile(job_text: str, job_title_override: str = "") -> Dict[str
         if _matches_any(combined, patterns):
             missing_skills.append(canonical)
 
-    # Extract raw tokens for fine-grained keyword scoring
     tokens = set(re.findall(r"[a-z0-9][a-z0-9\+\#/\-]{1,}", lower))
+    role_track = detect_role_track(detected_title, job_text, custom_prompt)
 
     focus_scores: List[Tuple[str, int]] = []
     for area, members in FOCUS_AREA_RULES.items():
@@ -162,12 +271,13 @@ def extract_job_profile(job_text: str, job_title_override: str = "") -> Dict[str
 
     total_detected = len(matched_skills) + len(missing_skills)
     if total_detected == 0:
-        match_score = 75
+        match_score = 72
     else:
-        match_score = min(98, max(35, round((len(matched_skills) / total_detected) * 100)))
+        match_score = min(98, max(40, round((len(matched_skills) / total_detected) * 100)))
 
     return {
         "detected_title": detected_title,
+        "role_track": role_track,
         "matched_keywords": matched_skills,
         "missing_keywords": missing_skills,
         "focus_areas": focus_areas,
@@ -192,14 +302,15 @@ def _score_keywords(item_keywords: List[str], job_lower: str, job_tokens: set) -
     return score
 
 
-def _build_tailored_headline(detected_title: str, focus_areas: List[str]) -> str:
+def _build_tailored_headline(detected_title: str, focus_areas: List[str], role_track: str) -> str:
+    # Fix: always reflect the target role title cleanly instead of falling back to "Data Analyst"
     clean_title = re.sub(r"\s*\([^)]*\)", "", detected_title).strip()
-    # Keep headline grounded and concise
-    if clean_title and len(clean_title) <= 45 and any(
-        w in clean_title.lower()
-        for w in ["analyst", "analytics", "bi", "intelligence", "ai", "data", "insights", "research", "governance"]
-    ):
+    if clean_title and len(clean_title) <= 58:
         role_label = clean_title
+    elif role_track == "recruiting":
+        role_label = "Talent & Driver Recruiter | People & Communications"
+    elif role_track == "sales_bdr":
+        role_label = "Business Development & Client Relations Specialist"
     elif focus_areas:
         top = focus_areas[0]
         if "AI" in top:
@@ -218,13 +329,58 @@ def _build_tailored_headline(detected_title: str, focus_areas: List[str]) -> str
     return f"{role_label} | Remote/On site - ready"
 
 
-def _build_tailored_summary(base_cv: Dict[str, Any], profile: Dict[str, Any]) -> str:
-    summary_cfg = base_cv["summary"]
+def _build_tailored_summary(
+    base_cv: Dict[str, Any],
+    profile: Dict[str, Any],
+    custom_items: List[str],
+) -> str:
+    role_track = profile["role_track"]
+    detected_title = profile["detected_title"]
     job_lower = profile["lower_text"]
     matched = set(profile["matched_keywords"])
-    detected_title = profile["detected_title"]
 
-    # Role opener grounded in her real 6 years of experience
+    # Fix: pivot summary completely for Recruiting / BDR / Sales / People roles instead of data-science boilerplate
+    if role_track in ("recruiting", "sales_bdr"):
+        is_us = any(k in job_lower for k in ["usa", "u.s.", "us market", "united states", "american"])
+        has_cold_call = any(k in job_lower for k in ["cold call", "cold calling", "outbound", "bdr", "sdr"])
+
+        us_clause = (
+            " with **US academic background (B.B.A., California, USA)**, **US company experience (Brainwave Science, Inc.)**, and **C1 English fluency**"
+            if is_us
+            else " with international experience across US and European markets and **C1 English fluency**"
+        )
+
+        if role_track == "recruiting":
+            outreach_phrase = (
+                "**BDR outreach, cold calling, candidate engagement, and persuasive communication**"
+                if has_cold_call
+                else "**candidate engagement, persuasive communication, and full-lifecycle follow-ups**"
+            )
+            return (
+                f"People-focused **{detected_title}** candidate with 6+ years of international experience in "
+                f"**stakeholder communication, B2B client advisory, and relationship management**{us_clause}. "
+                f"Backed by an **M.Sc. in Social Psychology** and **M.Sc. in International Business & Management**, "
+                f"skilled in {outreach_phrase}, **behavioral assessment, retention strategies, and high-volume pipeline tracking**. "
+                f"Proven ability to build rapport quickly with diverse audiences, manage end-to-end follow-ups in "
+                f"**Asana (similar to Jira)** and Agile remote environments, and consistently deliver **measurable conversion and retention results**."
+            )
+        else:
+            outreach_phrase = (
+                "**BDR prospecting, cold calling, B2B outreach, and consultative selling**"
+                if has_cold_call
+                else "**B2B outreach, consultative client advisory, and commercial growth**"
+            )
+            return (
+                f"Results-driven **{detected_title}** candidate with 6+ years of international experience in "
+                f"**B2B client relations, stakeholder communication, and commercial strategy**{us_clause}. "
+                f"Backed by an **M.Sc. in Social Psychology** and **M.Sc. in International Business & Management**, "
+                f"skilled in {outreach_phrase}, **behavioral insight, client retention, and C-suite presentations**. "
+                f"Experienced in **pipeline & KPI tracking, Asana (similar to Jira), and remote cross-functional collaboration** "
+                f"to drive measurable revenue and client satisfaction."
+            )
+
+    # Data / AI / BI / Analytics track
+    summary_cfg = base_cv["summary"]
     role_prefix = "Data Analyst"
     if any(k in detected_title.lower() for k in ["ai", "generative", "llm"]):
         role_prefix = "Data & AI Analyst"
@@ -236,8 +392,9 @@ def _build_tailored_summary(base_cv: Dict[str, Any], profile: Dict[str, Any]) ->
         role_prefix = "Data & Governance Analyst"
     elif "product" in detected_title.lower():
         role_prefix = "Product & Data Analyst"
+    elif "analytics engineer" in detected_title.lower():
+        role_prefix = "Data Analyst / Analytics Engineer"
 
-    # Prioritize matched tools first
     tool_match_map = {
         "AI": ["AI", "Generative AI / LLMs"],
         "SQL": ["SQL"],
@@ -256,7 +413,6 @@ def _build_tailored_summary(base_cv: Dict[str, Any], profile: Dict[str, Any]) ->
     )
     tools_str = ", ".join(tools[:-1]) + f", and {tools[-1]}"
 
-    # Prioritize matched competencies first
     comp_keywords = {
         "data cleaning": ["data cleaning", "wrangling", "etl", "data quality", "validation"],
         "feature engineering": ["feature", "machine learning", "ml", "modeling"],
@@ -274,8 +430,6 @@ def _build_tailored_summary(base_cv: Dict[str, Any], profile: Dict[str, Any]) ->
     )
     comps_str = ", ".join(comps[:-1]) + f", and {comps[-1]}"
 
-    # Add truthful focus clause when strongly relevant
-    extra_focus = ""
     if "Generative AI / LLMs" in matched or "AI" in matched:
         extra_focus = " Experienced in **AI output evaluation, generative AI workflows, and ethical AI / data governance**, alongside "
     elif "Data Governance" in matched or "Data Privacy & Ethical AI" in matched:
@@ -285,18 +439,62 @@ def _build_tailored_summary(base_cv: Dict[str, Any], profile: Dict[str, Any]) ->
     else:
         extra_focus = " Experienced in "
 
-    jira_or_asana = "**Asana (similar to Jira)**"
     return (
         f"{role_prefix} with {summary_cfg['years']} years of experience transforming complex datasets into "
         f"actionable business insights using **{tools_str}**. "
         f"Skilled in **{comps_str}**, with a proven ability to communicate findings to non-technical stakeholders."
-        f"{extra_focus}{jira_or_asana}, Agile environments, cross-functional collaboration, and delivering "
+        f"{extra_focus}**Asana (similar to Jira)**, Agile environments, cross-functional collaboration, and delivering "
         f"**data-driven recommendations that optimize business decisions**."
     )
 
 
+def _build_people_core_skills(profile: Dict[str, Any], base_cv: Dict[str, Any]) -> List[str]:
+    """Build Core Skills emphasizing communication, social psychology, B2B/BDR outreach, and US/remote readiness."""
+    # Fix: for recruiting/BDR/sales roles, surface real transferable skills first instead of ML/SPSS
+    job_lower = profile["lower_text"]
+    has_cold_call = any(k in job_lower for k in ["cold call", "cold calling", "outbound", "bdr", "sdr"])
+    is_us = any(k in job_lower for k in ["usa", "u.s.", "us market", "united states", "american"])
+
+    skills: List[str] = [
+        "**Communication, Persuasion & Stakeholder Relations** | Remote & Cross-Cultural Collaboration",
+        "**Social Psychology & Behavioral Insight** (M.Sc., Tilburg University) | Rapport Building & Motivation",
+    ]
+    if has_cold_call:
+        skills.append("**BDR Outreach, Cold Calling & Lead Follow-Up** | B2B Client Advisory & Pipeline Conversion")
+    else:
+        skills.append("**B2B Client Relations, Advisory & Full-Lifecycle Follow-Ups** | Engagement & Retention")
+
+    if is_us:
+        skills.append("**USA & International Market Readiness** | B.B.A. (California, USA), US Company Experience, C1 English")
+    else:
+        skills.append("**International & Remote Collaboration** | Multilingual (English, Serbian, Russian C1; Dutch, German B2)")
+
+    skills.extend([
+        "**Training, Onboarding & Process Enablement** | Company-Wide Business Conduct Programs",
+        "Pipeline & KPI Tracking: Excel, Power BI, Tableau | **Asana (similar to Jira)** & Agile Workflows",
+        "Client Research, Interviewing & Survey Design | Translating Business Goals into Actionable Plans",
+        "**Industries: FMCG, telecommunications, banking, hospitality, B2B consulting**",
+    ])
+    return skills
+
+
 def _strip_bold(text: str) -> str:
     return text.replace("**", "")
+
+
+def _parse_custom_prompt_items(custom_prompt: str) -> List[str]:
+    """Split user's live prompt into clean bullet items without losing wording."""
+    if not custom_prompt or not custom_prompt.strip():
+        return []
+    raw_lines = [ln.strip() for ln in custom_prompt.strip().splitlines() if ln.strip()]
+    items: List[str] = []
+    for ln in raw_lines:
+        cleaned = re.sub(r"^[\-\*•\d\.\)\s]+", "", ln).strip()
+        if cleaned:
+            if not cleaned.endswith("."):
+                cleaned += "."
+            items.append(cleaned)
+    return items
 
 
 def _llm_polish_cv(
@@ -359,7 +557,6 @@ def _llm_polish_cv(
                 data = json.loads(resp.read().decode("utf-8"))
                 raw = data["choices"][0]["message"]["content"]
 
-        # Extract JSON block if wrapped in markdown fences
         m = re.search(r"\{.*\}", raw, flags=re.DOTALL)
         parsed = json.loads(m.group(0) if m else raw)
 
@@ -384,19 +581,23 @@ def tailor_cv(
     use_llm: bool = False,
     api_key: str = "",
     provider: str = "openai",
+    custom_prompt: str = "",
+    custom_placement: str = "latest_role",
 ) -> Dict[str, Any]:
-    """Tailor the base CV to a target job description without fabricating facts."""
-    profile = extract_job_profile(job_text, job_title)
+    """Tailor the base CV to any target job description (data/AI OR recruiting/BDR/sales/people) without fabricating facts."""
+    custom_items = _parse_custom_prompt_items(custom_prompt)
+    profile = extract_job_profile(job_text, job_title, custom_prompt=custom_prompt)
     job_lower = profile["lower_text"]
     job_tokens = profile["tokens"]
+    role_track = profile["role_track"]
 
     tailored: Dict[str, Any] = {
         "name": base_cv["name"],
-        "headline": _build_tailored_headline(profile["detected_title"], profile["focus_areas"]),
+        "headline": _build_tailored_headline(profile["detected_title"], profile["focus_areas"], role_track),
         "email": base_cv["email"],
         "location": base_cv["location"],
         "links": copy.deepcopy(base_cv["links"]),
-        "summary_text": _build_tailored_summary(base_cv, profile),
+        "summary_text": _build_tailored_summary(base_cv, profile, custom_items),
         "core_skills": [],
         "experience": [],
         "projects": [],
@@ -408,43 +609,54 @@ def tailor_cv(
 
     changes_summary: List[str] = [
         "Removed hidden white-text prompt-injection note from page 2.",
-        f"Adapted headline and summary for target role: {profile['detected_title']}.",
+        f"Pivoted headline and summary for target role ({role_track.replace('_', ' ')}): {profile['detected_title']}.",
     ]
 
-    # 1. Reorder Core Skills by JD relevance (keep Industries at bottom for clean reading)
-    scored_skills = []
-    industries_item = None
-    for idx, item in enumerate(base_cv["core_skills"]):
-        if item["text"].lstrip("*").startswith("Industries:"):
-            industries_item = item
-            continue
-        score = _score_keywords(item["keywords"], job_lower, job_tokens)
-        scored_skills.append((score, idx, item))
-    scored_skills.sort(key=lambda x: (-x[0], x[1]))
+    # 1. Core Skills: pivot completely for Recruiting / BDR / Sales roles, or score/reorder for Data roles
+    if role_track in ("recruiting", "sales_bdr"):
+        tailored["core_skills"] = _build_people_core_skills(profile, base_cv)
+        changes_summary.append(
+            "Pivoted Core Skills to highlight communication, social psychology, B2B/BDR outreach, US market readiness, and training."
+        )
+    else:
+        scored_skills = []
+        industries_item = None
+        for idx, item in enumerate(base_cv["core_skills"]):
+            if item["text"].lstrip("*").startswith("Industries:"):
+                industries_item = item
+                continue
+            score = _score_keywords(item["keywords"], job_lower, job_tokens)
+            scored_skills.append((score, idx, item))
+        scored_skills.sort(key=lambda x: (-x[0], x[1]))
 
-    top_skill_names = []
-    for score, _, item in scored_skills:
-        txt = item["text"]
-        if score >= 3 and "**" not in txt:
-            # Bold the leading label before ':' or '|' if high match
-            if ":" in txt:
-                head, rest = txt.split(":", 1)
-                txt = f"**{head}:**{rest}"
-            elif "|" in txt:
-                head, rest = txt.split("|", 1)
-                txt = f"**{head.strip()}** |{rest}"
-            else:
-                txt = f"**{txt}**"
-        if score > 0 and len(top_skill_names) < 3:
-            top_skill_names.append(_strip_bold(txt).split("|")[0].split(":")[0].strip())
-        tailored["core_skills"].append(txt)
-    if industries_item is not None:
-        tailored["core_skills"].append(industries_item["text"])
+        top_skill_names = []
+        for score, _, item in scored_skills:
+            txt = item["text"]
+            if score >= 3 and "**" not in txt:
+                if ":" in txt:
+                    head, rest = txt.split(":", 1)
+                    txt = f"**{head}:**{rest}"
+                elif "|" in txt:
+                    head, rest = txt.split("|", 1)
+                    txt = f"**{head.strip()}** |{rest}"
+                else:
+                    txt = f"**{txt}**"
+            if score > 0 and len(top_skill_names) < 3:
+                top_skill_names.append(_strip_bold(txt).split("|")[0].split(":")[0].strip())
+            tailored["core_skills"].append(txt)
+        if industries_item is not None:
+            tailored["core_skills"].append(industries_item["text"])
 
-    if top_skill_names:
-        changes_summary.append(f"Prioritized top Core Skills: {', '.join(top_skill_names)}.")
+        if top_skill_names:
+            changes_summary.append(f"Prioritized top Core Skills: {', '.join(top_skill_names)}.")
 
     # 2. Reorder Experience bullets within each role by JD relevance (keep 'Core tools:' bullet last if present)
+    # Also boost communication/client/B2B/psychology/retention bullets for people_commercial tracks!
+    people_boost_words = [
+        "b2b", "client", "stakeholder", "remote", "communication", "presentation", "engagement",
+        "retention", "marketing", "sales", "psychology", "biases", "cross-team", "recommendations",
+        "advising", "ambassador", "training",
+    ]
     for exp in base_cv["experience"]:
         scored_bullets = []
         core_tools_bullet = None
@@ -453,6 +665,9 @@ def tailor_cv(
                 core_tools_bullet = b["text"]
                 continue
             score = _score_keywords(b["keywords"], job_lower, job_tokens)
+            if role_track in ("recruiting", "sales_bdr"):
+                b_low = b["text"].lower()
+                score += sum(2 for w in people_boost_words if w in b_low)
             scored_bullets.append((score, idx, b["text"]))
         scored_bullets.sort(key=lambda x: (-x[0], x[1]))
         ordered_bullets = [txt for _, _, txt in scored_bullets]
@@ -470,13 +685,20 @@ def tailor_cv(
     changes_summary.append("Reordered achievements inside each role to lead with the highest-matching bullets.")
 
     # 3. Reorder Projects & Impact by JD industry/keyword relevance
+    # For recruiting/BDR/sales roles, allow 'Managed multiple client projects' (full lifecycle, C-suite, follow-ups) to rise to the top!
     scored_projects = []
     lifecycle_item = None
     for idx, proj in enumerate(base_cv["projects"]):
-        if proj["client"].startswith("Managed multiple"):
+        if role_track == "data_analytics" and proj["client"].startswith("Managed multiple"):
             lifecycle_item = proj
             continue
         score = _score_keywords(proj["keywords"], job_lower, job_tokens)
+        if role_track in ("recruiting", "sales_bdr"):
+            p_low = f"{proj['client']} {proj['text']}".lower()
+            score += sum(
+                3 for w in ["lifecycle", "follow-ups", "c-suite", "training", "customer", "engagement", "sales", "promotions"]
+                if w in p_low
+            )
         scored_projects.append((score, idx, proj))
     scored_projects.sort(key=lambda x: (-x[0], x[1]))
     for _, _, proj in scored_projects:
@@ -515,19 +737,48 @@ def tailor_cv(
         for _, _, cat_name, items in scored_cats
     ]
 
+    # 6. Inject user-supplied Live Prompt experience/task into the chosen CV section
+    if custom_items:
+        placement = (custom_placement or "latest_role").strip().lower()
+        if placement == "projects":
+            for item in reversed(custom_items):
+                if ":" in item:
+                    head, rest = item.split(":", 1)
+                    tailored["projects"].insert(0, {"client": head.strip(), "text": rest.strip()})
+                else:
+                    tailored["projects"].insert(0, {"client": "Highlighted Experience", "text": item})
+            changes_summary.append("Added your Live Prompt experience/task at the top of Projects & Impact.")
+        else:
+            for item in reversed(custom_items):
+                formatted = item
+                if ":" in item and "**" not in item:
+                    head, rest = item.split(":", 1)
+                    formatted = f"**{head.strip()}:** {rest.strip()}"
+                tailored["experience"][0]["bullets"].insert(0, formatted)
+            if placement == "summary_and_role":
+                joined_note = " ".join(i.rstrip(".") for i in custom_items)
+                tailored["summary_text"] = (
+                    f"{tailored['summary_text']} Highlighted experience: **{joined_note}**."
+                )
+                changes_summary.append("Added your Live Prompt experience/task to Professional Summary and Latest Role.")
+            else:
+                changes_summary.append("Added your Live Prompt experience/task at the top of Latest Role (June 2026 – Present).")
+
     # Optional LLM polish
     effective_key = api_key.strip() or (
         os.environ.get("ANTHROPIC_API_KEY", "") if provider == "anthropic" else os.environ.get("OPENAI_API_KEY", "")
     )
     llm_status = "Rule-based tailoring (no API key required)"
     if use_llm and effective_key:
-        tailored, llm_status = _llm_polish_cv(tailored, job_text, effective_key, provider)
+        extra_context = f"\n\nUSER LIVE PROMPT TO INCLUDE:\n{custom_prompt}" if custom_prompt.strip() else ""
+        tailored, llm_status = _llm_polish_cv(tailored, job_text + extra_context, effective_key, provider)
         changes_summary.append(llm_status)
 
     return {
         "cv": tailored,
         "analysis": {
             "detected_title": profile["detected_title"],
+            "role_track": role_track,
             "match_score": profile["match_score"],
             "matched_keywords": profile["matched_keywords"],
             "missing_keywords": profile["missing_keywords"],
@@ -547,7 +798,6 @@ def load_base_cv(path: str = None) -> Dict[str, Any]:
 
 def detect_company_name(job_text: str) -> str:
     """Best-effort extraction of company name from a pasted job description."""
-    # Feature: extract company name for personalized motivation letter greeting
     patterns = [
         r"(?:company|organization|employer)\s*[:\-–]\s*([A-Z][A-Za-z0-9&.,'\-\s]{1,45}?)(?:\n|\.|,|$)",
         r"(?:about|join)\s+([A-Z][A-Za-z0-9&'\-]{2,30}(?:\s+[A-Z][A-Za-z0-9&'\-]{1,20})?)\b",
@@ -631,70 +881,99 @@ def generate_motivation_letter(
     use_llm: bool = False,
     api_key: str = "",
     provider: str = "openai",
+    custom_prompt: str = "",
 ) -> Dict[str, Any]:
-    """Generate a personalized, fact-preserving motivation letter from the same job description."""
-    # Feature: personalized motivation letter grounded in Vasilija's real CV & matched JD priorities
+    """Generate a personalized, fact-preserving motivation letter adapted to the target role track."""
     role_title = analysis.get("detected_title") or "Data Analyst"
+    role_track = analysis.get("role_track") or "data_analytics"
     company = company_name.strip() or detect_company_name(job_text)
     matched = analysis.get("matched_keywords") or []
     focus_areas = analysis.get("focus_areas") or []
-
-    # Select top matched tools/skills for opening paragraph
-    top_skills = matched[:5] if matched else ["SQL", "Python", "Power BI", "Tableau", "AI"]
-    if len(top_skills) > 1:
-        skills_phrase = ", ".join(top_skills[:-1]) + f", and {top_skills[-1]}"
-    else:
-        skills_phrase = top_skills[0]
+    custom_items = _parse_custom_prompt_items(custom_prompt)
 
     greeting = f"Dear {company} Hiring Team," if company else "Dear Hiring Manager,"
     org_ref = company if company else "your organization"
 
-    # Paragraph 1: Role motivation & core value proposition
-    p1 = (
-        f"I am writing to express my strong interest in the {role_title} position at {org_ref}. "
-        f"With 6 years of experience turning complex datasets into actionable business decisions across "
-        f"FMCG, telecommunications, banking, and hospitality, I bring hands-on expertise in {skills_phrase} "
-        f"and a track record of translating analytical findings into clear recommendations for non-technical stakeholders."
-    )
+    custom_letter_clause = ""
+    if custom_items:
+        joined_custom = "; ".join(i.rstrip(".") for i in custom_items)
+        custom_letter_clause = (
+            f" Specifically relevant to this role, I bring hands-on experience in {joined_custom}."
+        )
 
-    # Paragraph 2: Connect top-ranked real experience bullets to the JD's focus areas
-    # Change: lead with latest Data Analyst / Analytics Engineer work plus Vox Code BI/AI background
-    latest_exp = tailored_cv["experience"][0]
-    vox_exp = tailored_cv["experience"][1] if len(tailored_cv["experience"]) > 1 else latest_exp
-    top_vox = _strip_bold(vox_exp["bullets"][0]).rstrip(".")
-    top_latest = _strip_bold(latest_exp["bullets"][0]).rstrip(".")
-    focus_clause = ""
-    if focus_areas:
-        focus_clause = f" In particular, your focus on {' and '.join(focus_areas[:2]).lower()} aligns directly with my recent work."
-    p2 = (
-        f"Most recently as a {latest_exp['role']}, I have built end-to-end analytics solutions — including "
-        f"{top_latest} — and previously on the BI team at Vox Code I {top_vox[0].lower() + top_vox[1:]}.{focus_clause} "
-        f"Earlier at Brainwave Science, Inc. and Trizma Neuro, I standardized data inputs and reporting frameworks, "
-        f"maintained B2B dashboards, and delivered ad-hoc commercial analyses that strengthened client engagement and retention."
-    )
-
-    # Paragraph 3: Top 2 JD-matched client projects + academic/multilingual edge
-    proj_1 = tailored_cv["projects"][0]
-    proj_2 = tailored_cv["projects"][1]
-    proj_1_txt = _strip_bold(proj_1["text"]).rstrip(".")
-    proj_2_txt = _strip_bold(proj_2["text"]).rstrip(".")
-    p3 = (
-        f"My work is focused on measurable business impact. Highlights include partnering with {proj_1['client']} "
-        f"where I {proj_1_txt[0].lower() + proj_1_txt[1:]}, and with {proj_2['client']} where I "
-        f"{proj_2_txt[0].lower() + proj_2_txt[1:]}. "
-        f"This practical experience is backed by dual Master's degrees — an M.Sc. in Social Psychology from "
-        f"Tilburg University (Statistical Modeling, Hypothesis & A/B Testing) and an M.Sc. in International Business "
-        f"& Management from Middlesex University — as well as fluency in English, Serbian, and Russian (C1) and "
-        f"working proficiency in Dutch and German (B2)."
-    )
-
-    # Paragraph 4: Closing
-    p4 = (
-        f"I thrive in Agile, cross-functional, and remote/on-site environments (experienced with Asana/Jira) "
-        f"and would welcome the opportunity to bring this blend of analytical rigor, business context, and clear "
-        f"stakeholder communication to the {role_title} role. Thank you for your time and consideration — "
-        f"I look forward to discussing how I can contribute to {org_ref}."
-    )
+    # Fix: generate a people/communication/psychology/B2B-focused letter for Recruiting & BDR/Sales roles
+    if role_track in ("recruiting", "sales_bdr"):
+        p1 = (
+            f"I am writing to express my strong interest in the {role_title} position at {org_ref}. "
+            f"With 6+ years of international experience in B2B client relations, stakeholder communication, "
+            f"and relationship-driven problem solving — combined with an M.Sc. in Social Psychology, an M.Sc. in "
+            f"International Business & Management, and a B.B.A. earned in California, USA — I bring the communication "
+            f"skills, cultural fluency (C1 English), and persistence needed to connect with people and deliver consistent results."
+        )
+        p2 = (
+            f"Throughout my career, I have worked directly with remote US and international teams and B2B clients, "
+            f"including serving as a Brand Ambassador & Internal Analyst at US-based Brainwave Science, Inc. and "
+            f"advising B2B clients on strategy, engagement, and retention.{custom_letter_clause} "
+            f"My training in Social Psychology gives me a strong edge in reading human motivation, building trust quickly "
+            f"over calls and messages, handling objections constructively, and guiding people smoothly through multi-step processes."
+        )
+        p3 = (
+            f"I am also highly organized in managing full-lifecycle pipelines — from initial outreach and qualification "
+            f"to structured follow-ups, KPI tracking, and reporting (using Asana/Jira and Excel). Previously, I oversaw "
+            f"end-to-end client projects from initial briefs through executive presentations and follow-ups, and designed "
+            f"company-wide business conduct training adopted across VIP (A1), demonstrating my ability to communicate clearly "
+            f"and drive adoption at scale."
+        )
+        p4 = (
+            f"I thrive in fast-paced, target-driven remote environments and would welcome the chance to bring my "
+            f"communication strengths, US market familiarity, and people-first mindset to the {role_title} role. "
+            f"Thank you for your time and consideration — I look forward to speaking with you about how I can contribute to {org_ref}."
+        )
+    else:
+        top_skills = matched[:5] if matched else ["SQL", "Python", "Power BI", "Tableau", "AI"]
+        skills_phrase = (
+            ", ".join(top_skills[:-1]) + f", and {top_skills[-1]}"
+            if len(top_skills) > 1
+            else top_skills[0]
+        )
+        p1 = (
+            f"I am writing to express my strong interest in the {role_title} position at {org_ref}. "
+            f"With 6 years of experience turning complex datasets into actionable business decisions across "
+            f"FMCG, telecommunications, banking, and hospitality, I bring hands-on expertise in {skills_phrase} "
+            f"and a track record of translating analytical findings into clear recommendations for non-technical stakeholders."
+        )
+        latest_exp = tailored_cv["experience"][0]
+        vox_exp = tailored_cv["experience"][1] if len(tailored_cv["experience"]) > 1 else latest_exp
+        top_vox = _strip_bold(vox_exp["bullets"][0]).rstrip(".")
+        top_latest = _strip_bold(latest_exp["bullets"][0]).rstrip(".")
+        focus_clause = ""
+        if focus_areas:
+            focus_clause = f" In particular, your focus on {' and '.join(focus_areas[:2]).lower()} aligns directly with my recent work."
+        p2 = (
+            f"Most recently as a {latest_exp['role']}, I have built end-to-end analytics solutions — including "
+            f"{top_latest} — and previously on the BI team at Vox Code I {top_vox[0].lower() + top_vox[1:]}.{focus_clause} "
+            f"Earlier at Brainwave Science, Inc. and Trizma Neuro, I standardized data inputs and reporting frameworks, "
+            f"maintained B2B dashboards, and delivered ad-hoc commercial analyses that strengthened client engagement and retention."
+        )
+        proj_1 = tailored_cv["projects"][0]
+        proj_2 = tailored_cv["projects"][1]
+        proj_1_txt = _strip_bold(proj_1["text"]).rstrip(".")
+        proj_2_txt = _strip_bold(proj_2["text"]).rstrip(".")
+        p3 = (
+            f"My work is focused on measurable business impact. Highlights include partnering with {proj_1['client']} "
+            f"where I {proj_1_txt[0].lower() + proj_1_txt[1:]}, and with {proj_2['client']} where I "
+            f"{proj_2_txt[0].lower() + proj_2_txt[1:]}.{custom_letter_clause} "
+            f"This practical experience is backed by dual Master's degrees — an M.Sc. in Social Psychology from "
+            f"Tilburg University (Statistical Modeling, Hypothesis & A/B Testing) and an M.Sc. in International Business "
+            f"& Management from Middlesex University — as well as fluency in English, Serbian, and Russian (C1) and "
+            f"working proficiency in Dutch and German (B2)."
+        )
+        p4 = (
+            f"I thrive in Agile, cross-functional, and remote/on-site environments (experienced with Asana/Jira) "
+            f"and would welcome the opportunity to bring this blend of analytical rigor, business context, and clear "
+            f"stakeholder communication to the {role_title} role. Thank you for your time and consideration — "
+            f"I look forward to discussing how I can contribute to {org_ref}."
+        )
 
     body_text = f"{greeting}\n\n{p1}\n\n{p2}\n\n{p3}\n\n{p4}\n\nBest regards,\n{base_cv['name']}"
 
