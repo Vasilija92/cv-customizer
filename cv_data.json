@@ -80,6 +80,37 @@
   ],
   "experience": [
     {
+      "company": "Milepost Recruiting",
+      "role": "Truck Driver Recruiter (USA Market)",
+      "dates": "Nov 5, 2026 – Present",
+      "bullets": [
+        {
+          "text": "Source and engage prospective **CDL truck drivers in the US market** through **outbound calling**, lead generation, and structured follow-ups.",
+          "keywords": ["recruiter", "recruiting", "truck driver", "cdl", "usa", "us market", "outbound", "cold calling", "lead generation", "sourcing", "follow-up"]
+        },
+        {
+          "text": "Conduct **candidate screening and qualification**, assessing CDL credentials, driving experience, employment history, equipment expertise, and job preferences.",
+          "keywords": ["screening", "qualification", "candidates", "cdl", "interviewing", "assessment", "recruiting", "driver"]
+        },
+        {
+          "text": "Match qualified drivers with suitable **partner carrier** opportunities across OTR, regional, and local routes, aligning compensation, home time, and equipment needs.",
+          "keywords": ["matching", "drivers", "carriers", "otr", "regional", "local", "logistics", "staffing", "placement", "recruiting"]
+        },
+        {
+          "text": "Present employment opportunities, communicate carrier requirements, and **address candidate questions and objections** throughout the hiring process.",
+          "keywords": ["communication", "objections", "persuasion", "negotiation", "presentation", "candidate", "recruiting", "sales"]
+        },
+        {
+          "text": "Manage candidate pipelines and recruitment activities in **GoHighLevel (GHL)**, maintaining accurate records, tracking statuses, and coordinating follow-ups.",
+          "keywords": ["gohighlevel", "ghl", "crm", "pipeline", "ats", "tracking", "follow-ups", "recruiting", "operations"]
+        },
+        {
+          "text": "Coordinate collection and processing of **application documents**, liaising with partner carriers and internal teams to drive **conversion through hiring and onboarding**.",
+          "keywords": ["documents", "onboarding", "conversion", "carriers", "coordination", "cross-functional", "hiring", "pipeline", "retention"]
+        }
+      ]
+    },
+    {
       "company": "Independent Analytics & Consulting",
       "role": "Data Analyst / Analytics Engineer",
       "dates": "June 2026 – Present",
@@ -148,9 +179,13 @@
     },
     {
       "company": "Brainwave Science, Inc.",
-      "role": "Internal Data Analyst (Brand Ambassador)",
+      "role": "Internal Data Analyst (Brand Ambassador / BDR)",
       "dates": "Jul 2020 – Sep 2021",
       "bullets": [
+        {
+          "text": "**BDR & Full-Funnel Client Management (2 years):** Managing customers from **cold calls**, through **warm leads**, onto **repeated/permanent clients** phase.",
+          "keywords": ["bdr", "sdr", "cold calling", "cold calls", "warm leads", "outbound", "sales", "client retention", "business development", "pipeline", "b2b", "communication"]
+        },
         {
           "text": "Contributed to standardization of data inputs and configurations to support reliable downstream analytics.",
           "keywords": ["standardization", "data governance", "data quality", "pipeline", "configuration", "analytics", "data management", "etl", "schema"]
@@ -284,6 +319,13 @@
         {"label": "Power BI", "keywords": ["power bi", "powerbi", "bi", "dax", "dashboard", "microsoft"]},
         {"label": "Tableau", "keywords": ["tableau", "bi", "visualization", "dashboard"]},
         {"label": "Excel (advanced, MDAX)", "keywords": ["excel", "mdax", "dax", "spreadsheet", "pivot", "vlookup", "financial", "finance"]}
+      ]
+    },
+    {
+      "category": "CRM & Recruiting Tools",
+      "items": [
+        {"label": "GoHighLevel (GHL)", "keywords": ["gohighlevel", "go high level", "ghl", "crm", "recruiting", "pipeline", "sales", "bdr"]},
+        {"label": "Asana (similar to Jira)", "keywords": ["asana", "jira", "agile", "project management", "pipeline", "tracking"]}
       ]
     },
     {

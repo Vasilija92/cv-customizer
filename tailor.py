@@ -31,6 +31,7 @@ CV_SKILL_ALIASES: Dict[str, List[str]] = {
         r"\brecruit(?:er|ing|ment)\b", r"\btalent\s+acquisition\b", r"\bsourcing\b", r"\bsourcer\b",
         r"\bhiring\b", r"\bcandidates?\b", r"\bscreening\b", r"\bpipeline\b", r"\bstaffing\b",
         r"\bdriver\s+recruiter\b", r"\bonboarding\b", r"\bheadhunt(?:er|ing)\b", r"\bfollow[\-\s]ups?\b",
+        r"\bcdl\b", r"\bgohighlevel\b", r"\bgo\s+high\s+level\b", r"\bghl\b", r"\bcarriers?\b",
     ],
     "USA & International Remote Markets": [
         r"\busa\b", r"\bu\.s\.(?:a\.)?\b", r"\bus\s+market\b", r"\bunited\s+states\b",
@@ -482,14 +483,79 @@ def _strip_bold(text: str) -> str:
     return text.replace("**", "")
 
 
+def _extract_new_experience_section(block: str) -> Dict[str, Any]:
+    """Parse a multi-line 'add a new section ...' Live Prompt command into a structured experience dict."""
+    # Feature: execute structural Live Prompt commands that add a brand-new Experience section
+    lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
+    if not lines:
+        return {}
+
+    header = lines[0]
+    above_company = ""
+    m_above = re.search(r'above\s+"([^"]+)"|above\s+([A-Z][A-Za-z0-9&\s]+?)(?:\s+section|\s*[:.,]|$)', header, flags=re.I)
+    if m_above:
+        above_company = (m_above.group(1) or m_above.group(2) or "").strip()
+
+    dates = "Present"
+    m_dates = re.search(r"dates?\s*[:\-]\s*(?:from\s+)?([^\.\n]+?)(?:\.|\n|$)", header, flags=re.I)
+    if m_dates:
+        raw_dates = m_dates.group(1).strip(" .,:;")
+        raw_dates = re.sub(r"\b5th\s+of\s+november\b", "Nov 5", raw_dates, flags=re.I)
+        raw_dates = re.sub(r"\s*-\s*present\b", " – Present", raw_dates, flags=re.I)
+        dates = raw_dates
+
+    # Extract Role | Company from header (e.g. "Truck Driver Recruiter | Milepost Recruiting")
+    role = ""
+    company = ""
+    m_pipe = re.search(r"([A-Za-z0-9/&,\-\s]{3,55})\s*\|\s*([A-Za-z0-9&.,'\-\s]{2,55})$", header)
+    if m_pipe:
+        left = m_pipe.group(1).strip(" .,:;-")
+        # Keep only the part after the last sentence period or colon
+        left = re.split(r"[.:]\s+", left)[-1].strip()
+        right = m_pipe.group(2).strip(" .,:;-")
+        role = left
+        company = right
+    else:
+        # Try "section: <Role/Company>"
+        m_after_colon = re.search(r"section\s*[:\-]\s*([^.\n]+)", header, flags=re.I)
+        if m_after_colon:
+            role = m_after_colon.group(1).strip(" .,:;")
+        company = "Independent Experience"
+
+    if not company:
+        company = "New Experience"
+    if not role:
+        role = "Specialist"
+
+    bullets: List[str] = []
+    for ln in lines[1:]:
+        cleaned = re.sub(r"^[\-\*•\d\.\)\s]+", "", ln).strip()
+        if cleaned and len(cleaned.split()) >= 3:
+            if not cleaned.endswith("."):
+                cleaned += "."
+            bullets.append(cleaned)
+
+    return {
+        "company": company,
+        "role": role,
+        "dates": dates,
+        "bullets": bullets,
+        "above_company": above_company,
+    }
+
+
 def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
-    """Interpret Live Prompt as an official user request/instruction rather than literal copy-paste text."""
-    # Feature: treat Live Prompt as natural-language instructions (emphasize, remove/hide, tone, role, or add experience)
+    """Interpret Live Prompt as official multi-step user commands rather than literal copy-paste text."""
+    # Feature: execute structural commands (add new section, add company bullet, add technical/core skill, emphasize, remove, tone)
     result: Dict[str, Any] = {
         "raw": (custom_prompt or "").strip(),
         "boost_terms": [],
         "exclude_terms": [],
         "add_items": [],
+        "new_sections": [],
+        "company_bullets": [],
+        "add_tech_skills": [],
+        "add_core_skills": [],
         "concise": False,
         "warm": False,
         "formal": False,
@@ -499,24 +565,100 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
     if not result["raw"]:
         return result
 
-    # Split into instruction clauses by newlines, semicolons, or sentence boundaries
-    raw_clauses: List[str] = []
-    for line in result["raw"].splitlines():
-        line = re.sub(r"^[\-\*•\d\.\)\s]+", "", line.strip()).strip()
-        if not line:
-            continue
-        parts = re.split(r"\s*;\s*|(?<=[.!?])\s+", line)
-        for p in parts:
-            p = p.strip(" .")
-            if p:
-                raw_clauses.append(p)
+    # Step 0: Segment multi-step prompts on transition markers ("First,", "Next,", "Second,", "Third,", "Also,", "Finally,")
+    step_splitter = re.compile(
+        r"(?:^|\n+|\.\s+)(?=(?:first|second|third|next|then|also|finally|lastly)\s*[,:]?\s+)",
+        flags=re.I,
+    )
+    segments = [s.strip() for s in step_splitter.split(result["raw"]) if s.strip()]
 
     def _split_terms(chunk: str) -> List[str]:
         chunk = re.sub(r"\b(?:my|the|any|all|on|in|for|skills?|experience|background|focus|section|project|bullet)\b", " ", chunk, flags=re.I)
         parts = re.split(r",|\band\b|\b&\b|/", chunk, flags=re.I)
         return [re.sub(r"\s+", " ", t).strip(" .:-") for t in parts if len(t.strip(" .:-")) >= 2]
 
-    for clause in raw_clauses:
+    remaining_clauses: List[str] = []
+
+    for seg in segments:
+        seg_clean = re.sub(r"^(?:first|second|third|next|then|also|finally|lastly)\s*[,:]?\s+", "", seg, flags=re.I).strip()
+        seg_low = seg_clean.lower()
+
+        # Command A: Add a brand-new Experience section
+        if re.search(r"\badd\s+(?:a\s+)?new\s+(?:independent\s+)?(?:experience\s+)?section\b|\bmake\s+it\s+my\s+latest\s+experience\b", seg_low):
+            sec = _extract_new_experience_section(seg_clean)
+            if sec.get("company") and sec.get("bullets"):
+                result["new_sections"].append(sec)
+                continue
+
+        # Command B: Add skill(s) to Technical Skills or Core Skills
+        m_tech = re.search(
+            r"\b(?:add|include|put)\s+(.+?)\s+(?:to|in|into|under)\s+(?:my\s+)?technical\s+skills?\b",
+            seg_clean,
+            flags=re.I,
+        )
+        if m_tech:
+            skills_raw = m_tech.group(1).strip(" .,\"'")
+            for sk in re.split(r",|\band\b", skills_raw, flags=re.I):
+                sk = sk.strip(" .,\"'")
+                if sk:
+                    result["add_tech_skills"].append(sk)
+            continue
+
+        m_core = re.search(
+            r"\b(?:add|include|put)\s+(.+?)\s+(?:to|in|into|under)\s+(?:my\s+)?core\s+skills?\b",
+            seg_clean,
+            flags=re.I,
+        )
+        if m_core:
+            skills_raw = m_core.group(1).strip(" .,\"'")
+            if skills_raw:
+                result["add_core_skills"].append(skills_raw)
+            continue
+
+        # Command C: Add a bullet specifically to a named company section (extracting quoted bullet text if provided!)
+        m_comp = re.search(
+            r"^(?:in|under|for)\s+(?:the\s+)?([A-Z][A-Za-z0-9&.\-\s]{2,40}?)\s*(?:section|role|experience)?\s*[,:]\s*(.+)",
+            seg_clean,
+            flags=re.I | re.DOTALL,
+        )
+        if m_comp:
+            target_company = m_comp.group(1).strip(" .,:;")
+            rest = m_comp.group(2).strip()
+            quoted = re.findall(r'"([^"]{10,})"', rest)
+            if quoted:
+                bullet_txt = quoted[0].strip(" .")
+                # Preserve concise context like "2 year BDR" if mentioned outside quotes
+                m_yrs = re.search(r"(\d+\s*[\-\s]?years?\s+BDR|BDR)", rest, flags=re.I)
+                if m_yrs and "bdr" not in bullet_txt.lower():
+                    bullet_txt = f"**{m_yrs.group(1).strip()}:** {bullet_txt}"
+                if not bullet_txt.endswith("."):
+                    bullet_txt += "."
+                result["company_bullets"].append({"company": target_company, "bullet": bullet_txt})
+                continue
+            else:
+                cleaned_rest = re.sub(
+                    r"^(?:please\s+)?(?:add|include|mention)\s+(?:that\s+i\s+|my\s+)?",
+                    "",
+                    rest,
+                    flags=re.I,
+                ).strip(" .")
+                if cleaned_rest:
+                    cleaned_rest = cleaned_rest[0].upper() + cleaned_rest[1:] + "."
+                    result["company_bullets"].append({"company": target_company, "bullet": cleaned_rest})
+                    continue
+
+        # Otherwise split into normal instruction clauses
+        for line in seg_clean.splitlines():
+            line = re.sub(r"^[\-\*•\d\.\)\s]+", "", line.strip()).strip()
+            if not line:
+                continue
+            parts = re.split(r"\s*;\s*|(?<=[.!?])\s+", line)
+            for p in parts:
+                p = p.strip(" .")
+                if p:
+                    remaining_clauses.append(p)
+
+    for clause in remaining_clauses:
         low = clause.lower()
 
         # 1. Detect tone / length directives (never insert as CV bullets)
@@ -571,20 +713,17 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
         )
         if m_add:
             fact = m_add.group(1).strip(" .")
-            # Ignore generic meta-instructions like "include in CV and motivation letter"
             if fact and not re.match(r"^(?:this|it|them)\s+in\b", fact.lower()):
                 fact = fact[0].upper() + fact[1:]
                 if not fact.endswith("."):
                     fact += "."
                 result["add_items"].append(fact)
         elif not is_pure_directive and len(clause.split()) >= 4:
-            # Standalone factual experience statement (e.g. "Built an interactive churn app..." or "BDR & Cold Calling: ...")
             fact = clause[0].upper() + clause[1:]
             if not fact.endswith("."):
                 fact += "."
             result["add_items"].append(fact)
 
-    # Deduplicate boost/exclude terms preserving order
     result["boost_terms"] = list(dict.fromkeys(t.lower() for t in result["boost_terms"] if t))
     result["exclude_terms"] = list(dict.fromkeys(t.lower() for t in result["exclude_terms"] if t))
     return result
@@ -923,7 +1062,63 @@ def tailor_cv(
         for _, _, cat_name, items in scored_cats
     ]
 
-    # 6. Apply Live Prompt instructions: boost emphasis, apply exclusions, and add cleaned factual experience items
+    # 6. Apply Live Prompt structural commands (new sections, company-specific bullets, technical/core skills) + emphasis/exclusions
+    if lp["new_sections"]:
+        for sec in reversed(lp["new_sections"]):
+            existing_idx = next(
+                (i for i, e in enumerate(tailored["experience"]) if e["company"].lower() == sec["company"].lower()),
+                -1,
+            )
+            new_entry = {
+                "company": sec["company"],
+                "role": sec["role"],
+                "dates": sec["dates"],
+                "bullets": list(sec["bullets"]),
+            }
+            if existing_idx >= 0:
+                tailored["experience"][existing_idx] = new_entry
+            else:
+                insert_idx = 0
+                if sec.get("above_company"):
+                    above_low = sec["above_company"].lower()
+                    for idx, exp in enumerate(tailored["experience"]):
+                        if above_low in exp["company"].lower() or exp["company"].lower() in above_low:
+                            insert_idx = idx
+                            break
+                tailored["experience"].insert(insert_idx, new_entry)
+            changes_summary.append(f"Added new experience section: {sec['company']} – {sec['role']} ({sec['dates']}).")
+
+    if lp["company_bullets"]:
+        for cb in lp["company_bullets"]:
+            co_idx, _ = _match_experience_company_index(cb["company"], cb["company"], tailored["experience"])
+            target_idx = co_idx if co_idx >= 0 else 0
+            target_co = tailored["experience"][target_idx]["company"]
+            bullet_txt = _format_experience_bullet(cb["bullet"])
+            if not any(bullet_txt.lower() in b.lower() for b in tailored["experience"][target_idx]["bullets"]):
+                tailored["experience"][target_idx]["bullets"].insert(0, bullet_txt)
+            changes_summary.append(f"Added requested bullet under {target_co}.")
+
+    if lp["add_tech_skills"]:
+        existing_tech_low = {
+            itm.lower() for cat in tailored["technical_skills"] for itm in cat["items"]
+        }
+        added_skills: List[str] = []
+        for sk in lp["add_tech_skills"]:
+            if not any(sk.lower() in ex or ex in sk.lower() for ex in existing_tech_low):
+                added_skills.append(sk)
+        if added_skills:
+            crm_cat = next((c for c in tailored["technical_skills"] if "crm" in c["category"].lower() or "tools" in c["category"].lower()), None)
+            if crm_cat is not None:
+                crm_cat["items"].extend(added_skills)
+            else:
+                tailored["technical_skills"].append({"category": "CRM & Recruiting Tools", "items": added_skills})
+            changes_summary.append(f"Added to Technical Skills: {', '.join(added_skills)}.")
+
+    if lp["add_core_skills"]:
+        for sk in reversed(lp["add_core_skills"]):
+            tailored["core_skills"].insert(0, f"**{sk}**" if "**" not in sk else sk)
+        changes_summary.append(f"Added to Core Skills: {', '.join(lp['add_core_skills'])}.")
+
     if boost_terms:
         changes_summary.append(f"Applied Live Prompt emphasis on: {', '.join(boost_terms[:6])}.")
 
@@ -1154,11 +1349,13 @@ def generate_motivation_letter(
             f"skills, cultural fluency (C1 English), and persistence needed to connect with people and deliver consistent results."
         )
         p2 = (
-            f"Throughout my career, I have worked directly with remote US and international teams and B2B clients, "
-            f"including serving as a Brand Ambassador & Internal Analyst at US-based Brainwave Science, Inc. and "
-            f"advising B2B clients on strategy, engagement, and retention.{custom_letter_clause} "
-            f"My training in Social Psychology gives me a strong edge in reading human motivation, building trust quickly "
-            f"over calls and messages, handling objections constructively, and guiding people smoothly through multi-step processes."
+            f"Currently working as a Truck Driver Recruiter for the USA market at Milepost Recruiting, I source and "
+            f"qualify CDL drivers via outbound calling, match them to partner carriers across OTR/regional/local routes, "
+            f"handle objections, and manage full candidate pipelines in GoHighLevel (GHL). Previously at US-based "
+            f"Brainwave Science, Inc., I spent 2 years in BDR & client management — guiding customers from cold calls "
+            f"through warm leads to repeated/permanent clients.{custom_letter_clause} "
+            f"My M.Sc. in Social Psychology gives me a strong edge in reading human motivation, building trust quickly "
+            f"over calls, and converting prospects smoothly through hiring and onboarding."
         )
         p3 = (
             f"I am also highly organized in managing full-lifecycle pipelines — from initial outreach and qualification "

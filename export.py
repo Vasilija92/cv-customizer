@@ -137,10 +137,10 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
 <meta charset="UTF-8">
 <title>{html.escape(doc_title)}</title>
 <style>
-  /* Change: tightened margins/spacing and removed forced page break so CV stays strictly 2 pages with new role */
+  /* Change: removed forced page break and tuned spacing so all 5 roles + sections stay strictly 2 pages */
   @page {{
     size: letter;
-    margin: 0.4in 0.48in 0.4in 0.48in;
+    margin: 0.32in 0.44in 0.32in 0.44in;
   }}
   * {{
     box-sizing: border-box;
@@ -148,33 +148,33 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
   body {{
     font-family: Verdana, "DejaVu Sans", Arial, sans-serif;
     color: #222222;
-    font-size: 8.2pt;
-    line-height: 1.3;
+    font-size: 7.75pt;
+    line-height: 1.23;
     margin: 0;
     padding: 0;
   }}
   .header {{
-    margin-bottom: 5pt;
+    margin-bottom: 4pt;
   }}
   .name {{
-    font-size: 14pt;
-    font-weight: 700;
-    margin: 0 0 3pt 0;
-    color: #222222;
-  }}
-  .headline {{
-    font-size: 8.8pt;
+    font-size: 13.5pt;
     font-weight: 700;
     margin: 0 0 2pt 0;
     color: #222222;
   }}
-  .contact {{
-    font-size: 8.3pt;
+  .headline {{
+    font-size: 8.5pt;
+    font-weight: 700;
     margin: 0 0 1.5pt 0;
     color: #222222;
   }}
+  .contact {{
+    font-size: 8pt;
+    margin: 0 0 1pt 0;
+    color: #222222;
+  }}
   .links {{
-    font-size: 8.3pt;
+    font-size: 8pt;
     margin: 0;
   }}
   .links a {{
@@ -184,12 +184,12 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
   hr.divider {{
     border: none;
     border-top: 1px solid #d4d4d4;
-    margin: 6pt 0 5pt 0;
+    margin: 4.5pt 0 3.5pt 0;
   }}
   h2 {{
-    font-size: 11pt;
+    font-size: 10.2pt;
     font-weight: 700;
-    margin: 0 0 4pt 0;
+    margin: 0 0 3pt 0;
     color: #222222;
     page-break-after: avoid;
   }}
@@ -198,14 +198,14 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
     text-align: left;
   }}
   ul {{
-    margin: 2pt 0 0 0;
-    padding-left: 14pt;
+    margin: 1.5pt 0 0 0;
+    padding-left: 13pt;
   }}
   li {{
-    margin-bottom: 1.4pt;
+    margin-bottom: 1pt;
   }}
   .exp-item {{
-    margin-bottom: 5.5pt;
+    margin-bottom: 4pt;
     page-break-inside: avoid;
   }}
   .exp-item:last-child {{
@@ -264,7 +264,7 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
   <h2>Professional Experience</h2>
   {experience_html}
 
-  <div class="page-break"></div>
+  <hr class="divider">
   <h2>Projects &amp; Impact</h2>
   <ul>
     {projects_html}
