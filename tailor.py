@@ -590,6 +590,74 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
     return result
 
 
+def _match_experience_company_index(
+    item_text: str,
+    full_prompt: str,
+    experience: List[Dict[str, Any]],
+) -> Tuple[int, str]:
+    """Match a Live Prompt item to the corresponding company in Professional Experience.
+
+    Returns (index, matched_alias) or (-1, "") if no company was mentioned.
+    """
+    # Feature: auto-route Live Prompt details to the mentioned company section (Company A -> Company A, etc.)
+    def _company_aliases(company_name: str) -> List[str]:
+        clean = re.sub(r",?\s*\b(?:inc|llc|ltd|corp|gmbh)\.?\b", "", company_name, flags=re.I).strip()
+        aliases = [company_name.lower(), clean.lower()]
+        # Also include the distinctive first word if >= 4 chars (e.g. "vox", "brainwave", "trizma", "independent")
+        words = [w.lower() for w in re.findall(r"[A-Za-z0-9]+", clean) if len(w) >= 4]
+        if words:
+            aliases.append(words[0])
+        if "independent" in clean.lower():
+            aliases.extend(["consulting", "freelance", "current role", "latest role"])
+        return list(dict.fromkeys(a for a in aliases if len(a) >= 3))
+
+    # 1. Prefer a match inside the specific item itself
+    item_low = item_text.lower()
+    for idx, exp in enumerate(experience):
+        for alias in _company_aliases(exp["company"]):
+            if re.search(rf"\b{re.escape(alias)}\b", item_low):
+                return idx, alias
+
+    # 2. Fallback: check if the full Live Prompt mentions a single specific company
+    prompt_low = full_prompt.lower()
+    matched_indices = []
+    for idx, exp in enumerate(experience):
+        for alias in _company_aliases(exp["company"]):
+            if re.search(rf"\b{re.escape(alias)}\b", prompt_low):
+                matched_indices.append((idx, alias))
+                break
+    if len(matched_indices) == 1:
+        return matched_indices[0]
+
+    return -1, ""
+
+
+def _clean_company_prefix(item: str, company_name: str, alias: str) -> str:
+    """Strip redundant leading 'At <Company>, ' or '<Company>: ' once placed under that company's section."""
+    clean_co = re.sub(r",?\s*\b(?:inc|llc|ltd|corp|gmbh)\.?\b", "", company_name, flags=re.I).strip(" .,")
+    # Order longest to shortest so "Brainwave Science" strips completely before "Brainwave"
+    names = sorted(set([company_name.strip(" .,"), clean_co, alias]), key=len, reverse=True)
+    name_alt = "|".join(re.escape(n) for n in names if n)
+    patterns = [
+        rf"^(?:at|in|for|under|with)\s+(?:{name_alt})\s*[,:\-–]?\s*(?:i\s+)?",
+        rf"^(?:{name_alt})\s*[:\-–]\s*(?:i\s+)?",
+    ]
+    cleaned = item
+    for pat in patterns:
+        updated = re.sub(pat, "", cleaned, flags=re.I).strip()
+        if updated != cleaned and len(updated) >= 8:
+            cleaned = updated[0].upper() + updated[1:]
+            break
+    return cleaned
+
+
+def _format_experience_bullet(item: str) -> str:
+    if ":" in item and "**" not in item:
+        head, rest = item.split(":", 1)
+        return f"**{head.strip()}:** {rest.strip()}"
+    return item
+
+
 def _parse_custom_prompt_items(custom_prompt: str) -> List[str]:
     """Backwards-compatible helper returning only cleaned factual experience items from Live Prompt."""
     return parse_live_prompt(custom_prompt)["add_items"]
@@ -689,7 +757,7 @@ def tailor_cv(
     api_key: str = "",
     provider: str = "openai",
     custom_prompt: str = "",
-    custom_placement: str = "latest_role",
+    custom_placement: str = "auto",
 ) -> Dict[str, Any]:
     """Tailor the base CV to any target job description (data/AI OR recruiting/BDR/sales/people) and execute Live Prompt instructions."""
     lp = parse_live_prompt(custom_prompt)
@@ -884,8 +952,32 @@ def tailor_cv(
         changes_summary.append(f"Applied Live Prompt exclusions/de-emphasis for: {', '.join(exclude_terms[:6])}.")
 
     if custom_items:
-        placement = (custom_placement or "latest_role").strip().lower()
-        if placement == "projects":
+        placement = (custom_placement or "auto").strip().lower()
+        if placement == "auto":
+            # Feature: "Where applicable" auto-routes each item to the mentioned company, project, or latest role
+            routed_targets: List[str] = []
+            for item in reversed(custom_items):
+                co_idx, alias = _match_experience_company_index(item, lp["raw"], tailored["experience"])
+                if co_idx >= 0:
+                    company_name = tailored["experience"][co_idx]["company"]
+                    bullet = _format_experience_bullet(_clean_company_prefix(item, company_name, alias))
+                    tailored["experience"][co_idx]["bullets"].insert(0, bullet)
+                    routed_targets.append(company_name)
+                elif re.search(r"\b(?:project|case\s+study|bambi|deutsche\s+telekom|emirates|vip|pivara)\b", item, flags=re.I):
+                    if ":" in item:
+                        head, rest = item.split(":", 1)
+                        tailored["projects"].insert(0, {"client": head.strip(), "text": rest.strip()})
+                    else:
+                        tailored["projects"].insert(0, {"client": "Highlighted Project", "text": item})
+                    routed_targets.append("Projects & Impact")
+                else:
+                    tailored["experience"][0]["bullets"].insert(0, _format_experience_bullet(item))
+                    routed_targets.append(tailored["experience"][0]["company"])
+            unique_targets = list(dict.fromkeys(reversed(routed_targets)))
+            changes_summary.append(
+                f"Auto-placed your Live Prompt details where applicable: {', '.join(unique_targets)}."
+            )
+        elif placement == "projects":
             for item in reversed(custom_items):
                 if ":" in item:
                     head, rest = item.split(":", 1)
@@ -895,11 +987,7 @@ def tailor_cv(
             changes_summary.append("Included your requested experience/task at the top of Projects & Impact.")
         else:
             for item in reversed(custom_items):
-                formatted = item
-                if ":" in item and "**" not in item:
-                    head, rest = item.split(":", 1)
-                    formatted = f"**{head.strip()}:** {rest.strip()}"
-                tailored["experience"][0]["bullets"].insert(0, formatted)
+                tailored["experience"][0]["bullets"].insert(0, _format_experience_bullet(item))
             if placement == "summary_and_role":
                 joined_note = " ".join(i.rstrip(".") for i in custom_items)
                 tailored["summary_text"] = (

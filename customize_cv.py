@@ -52,9 +52,9 @@ def main() -> int:
     parser.add_argument("--include", type=str, default="", help="Extra experience or task to include in both CV and Motivation Letter.")
     parser.add_argument(
         "--placement",
-        choices=["latest_role", "projects", "summary_and_role"],
-        default="latest_role",
-        help="Where to place --include in the CV (default: latest_role).",
+        choices=["auto", "latest_role", "projects", "summary_and_role"],
+        default="auto",
+        help="Where to place --include in the CV (default: auto / where applicable).",
     )
 
     args = parser.parse_args()
