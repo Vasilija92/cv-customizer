@@ -273,11 +273,11 @@
       <label for="job-text">Job Description / Prompt</label>
       <textarea id="job-text" placeholder="Paste the job posting or role requirements here..."></textarea>
 
-      <!-- Feature: Live Prompt lets user add specific experience/task to include in both CV & Motivation Letter -->
-      <label for="custom-prompt">Live Prompt: Extra Experience / Task to Include (optional)</label>
-      <textarea id="custom-prompt" style="min-height:82px;" placeholder="e.g. Built an interactive churn prediction app in Python &amp; Flask for 10K UK broadband customers (one per line for multiple items)..."></textarea>
+      <!-- Feature: Live Prompt treats user text as natural-language instructions (emphasize, remove, tone, or add experience) -->
+      <label for="custom-prompt">Live Prompt: Your Instructions to the Customizer (optional)</label>
+      <textarea id="custom-prompt" style="min-height:86px;" placeholder="Write instructions as you would to Devin — e.g. Emphasize my communication, social psychology, BDR &amp; cold calling; remove Python/SQL focus; include that I handled 80+ daily US outbound calls; make the motivation letter shorter and warmer."></textarea>
 
-      <label for="custom-placement">Where to place Live Prompt in CV</label>
+      <label for="custom-placement">Where to place added experience in CV (when adding new tasks)</label>
       <select id="custom-placement">
         <option value="latest_role">Latest Role (June 2026 – Present)</option>
         <option value="projects">Projects &amp; Impact</option>

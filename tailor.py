@@ -482,19 +482,117 @@ def _strip_bold(text: str) -> str:
     return text.replace("**", "")
 
 
+def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
+    """Interpret Live Prompt as an official user request/instruction rather than literal copy-paste text."""
+    # Feature: treat Live Prompt as natural-language instructions (emphasize, remove/hide, tone, role, or add experience)
+    result: Dict[str, Any] = {
+        "raw": (custom_prompt or "").strip(),
+        "boost_terms": [],
+        "exclude_terms": [],
+        "add_items": [],
+        "concise": False,
+        "warm": False,
+        "formal": False,
+        "avoid_data_focus": False,
+        "role_override": "",
+    }
+    if not result["raw"]:
+        return result
+
+    # Split into instruction clauses by newlines, semicolons, or sentence boundaries
+    raw_clauses: List[str] = []
+    for line in result["raw"].splitlines():
+        line = re.sub(r"^[\-\*•\d\.\)\s]+", "", line.strip()).strip()
+        if not line:
+            continue
+        parts = re.split(r"\s*;\s*|(?<=[.!?])\s+", line)
+        for p in parts:
+            p = p.strip(" .")
+            if p:
+                raw_clauses.append(p)
+
+    def _split_terms(chunk: str) -> List[str]:
+        chunk = re.sub(r"\b(?:my|the|any|all|on|in|for|skills?|experience|background|focus|section|project|bullet)\b", " ", chunk, flags=re.I)
+        parts = re.split(r",|\band\b|\b&\b|/", chunk, flags=re.I)
+        return [re.sub(r"\s+", " ", t).strip(" .:-") for t in parts if len(t.strip(" .:-")) >= 2]
+
+    for clause in raw_clauses:
+        low = clause.lower()
+
+        # 1. Detect tone / length directives (never insert as CV bullets)
+        if any(k in low for k in ["shorter", "concise", "brief", "keep it short", "trim"]):
+            result["concise"] = True
+        if any(k in low for k in ["warmer", "warm tone", "friendly", "enthusiastic", "personable"]):
+            result["warm"] = True
+        if any(k in low for k in ["more formal", "formal tone", "executive tone"]):
+            result["formal"] = True
+
+        # 2. Detect explicit anti-data-science / pivot directives
+        if re.search(r"\b(?:less|not|no|remove|drop|avoid|instead\s+of|don'?t\s+(?:focus|make|keep))\b.*\b(?:data\s+science|data\s+analyst|data\s+focused|heavily\s+data)\b", low):
+            result["avoid_data_focus"] = True
+
+        # 3. Detect explicit role override ("tailor for X", "target role: X", "position: X")
+        m_role = re.search(r"(?:tailor\s+(?:my\s+cv\s+)?(?:for|to)|target\s+role\s*[:\-]|change\s+role\s+to)\s+(.+)", clause, flags=re.I)
+        if m_role:
+            candidate = m_role.group(1).strip(" .,:;")
+            candidate = re.split(r"\b(?:position|role|and\s+|instead\s+of|with\s+focus)\b", candidate, flags=re.I)[0].strip(" .,:;")
+            if 3 <= len(candidate) <= 65:
+                result["role_override"] = candidate
+
+        # 4. Detect exclude / remove / hide directives
+        m_excl = re.search(
+            r"(?:remove|drop|hide|omit|delete|exclude|don'?t\s+(?:mention|include|show)|less\s+focus\s+on|de[\-\s]?emphasize)\s+(.+)",
+            clause,
+            flags=re.I,
+        )
+        if m_excl:
+            excl_target = re.split(r"\b(?:and\s+(?:emphasize|highlight|focus|include|add|make)|instead)\b", m_excl.group(1), flags=re.I)[0]
+            result["exclude_terms"].extend(_split_terms(excl_target))
+
+        # 5. Detect emphasize / focus / highlight / point out directives
+        m_boost = re.search(
+            r"(?:emphasize|focus(?:\s+more)?\s+on|highlight|point\s+out|prioritize|stress|showcase|lead\s+with)\s+(.+)",
+            clause,
+            flags=re.I,
+        )
+        if m_boost:
+            boost_target = re.split(r"\b(?:and\s+(?:remove|drop|hide|make|keep)|instead\s+of)\b", m_boost.group(1), flags=re.I)[0]
+            result["boost_terms"].extend(_split_terms(boost_target))
+
+        # 6. Detect add / include / mention experience directives OR standalone factual experience statements
+        is_pure_directive = bool(
+            m_excl or m_boost or m_role
+            or re.search(r"^(?:please\s+)?(?:make|keep|change|rewrite|tone|use\s+a)\b", low)
+        )
+        m_add = re.search(
+            r"(?:^|\b)(?:please\s+)?(?:add|include|mention)\s+(?:that\s+i\s+|my\s+experience\s+(?:with|in|of)\s+|experience\s*[:\-]\s*|that\s+)?(.+)",
+            clause,
+            flags=re.I,
+        )
+        if m_add:
+            fact = m_add.group(1).strip(" .")
+            # Ignore generic meta-instructions like "include in CV and motivation letter"
+            if fact and not re.match(r"^(?:this|it|them)\s+in\b", fact.lower()):
+                fact = fact[0].upper() + fact[1:]
+                if not fact.endswith("."):
+                    fact += "."
+                result["add_items"].append(fact)
+        elif not is_pure_directive and len(clause.split()) >= 4:
+            # Standalone factual experience statement (e.g. "Built an interactive churn app..." or "BDR & Cold Calling: ...")
+            fact = clause[0].upper() + clause[1:]
+            if not fact.endswith("."):
+                fact += "."
+            result["add_items"].append(fact)
+
+    # Deduplicate boost/exclude terms preserving order
+    result["boost_terms"] = list(dict.fromkeys(t.lower() for t in result["boost_terms"] if t))
+    result["exclude_terms"] = list(dict.fromkeys(t.lower() for t in result["exclude_terms"] if t))
+    return result
+
+
 def _parse_custom_prompt_items(custom_prompt: str) -> List[str]:
-    """Split user's live prompt into clean bullet items without losing wording."""
-    if not custom_prompt or not custom_prompt.strip():
-        return []
-    raw_lines = [ln.strip() for ln in custom_prompt.strip().splitlines() if ln.strip()]
-    items: List[str] = []
-    for ln in raw_lines:
-        cleaned = re.sub(r"^[\-\*•\d\.\)\s]+", "", ln).strip()
-        if cleaned:
-            if not cleaned.endswith("."):
-                cleaned += "."
-            items.append(cleaned)
-    return items
+    """Backwards-compatible helper returning only cleaned factual experience items from Live Prompt."""
+    return parse_live_prompt(custom_prompt)["add_items"]
 
 
 def _llm_polish_cv(
@@ -502,20 +600,27 @@ def _llm_polish_cv(
     job_text: str,
     api_key: str,
     provider: str = "openai",
+    live_prompt: str = "",
 ) -> Tuple[Dict[str, Any], str]:
-    """Optionally polish summary and experience bullets with OpenAI or Anthropic without inventing facts."""
+    """Optionally polish summary and experience bullets with OpenAI or Anthropic, treating Live Prompt as official instructions."""
+    lp_block = (
+        f"OFFICIAL USER LIVE PROMPT INSTRUCTIONS (HIGHEST PRIORITY — FOLLOW CAREFULLY):\n{live_prompt[:2000]}\n\n"
+        if live_prompt and live_prompt.strip()
+        else ""
+    )
     prompt = (
-        "You are an expert CV editor. Tailor the candidate's Professional Summary and Experience bullet wording "
-        "to align naturally with the target job description.\n"
+        "You are an expert CV editor. Tailor the candidate's Professional Summary, Core Skills, and Experience bullet wording "
+        "to align naturally with the target job description and follow the user's Live Prompt instructions.\n"
         "STRICT RULES:\n"
-        "1. NEVER fabricate skills, tools, companies, dates, metrics, or degrees not present in the input JSON.\n"
-        "2. Keep the exact same JSON structure (keys: headline, summary_text, experience_bullets).\n"
-        "3. Use **bold** sparingly for high-impact terms matching the job description.\n"
+        "1. NEVER fabricate skills, tools, companies, dates, metrics, or degrees not present in the input JSON or explicitly supplied by the user's Live Prompt.\n"
+        "2. Keep the exact same JSON structure (keys: headline, summary_text, core_skills, experience_bullets).\n"
+        "3. Use **bold** sparingly for high-impact terms matching the job description and user instructions.\n"
         "4. Keep the tone concise and ATS-friendly so the CV stays cleanly within 2 pages.\n"
-        "5. Return ONLY valid JSON with keys: headline (string), summary_text (string), "
+        "5. Return ONLY valid JSON with keys: headline (string), summary_text (string), core_skills (list of strings), "
         "experience_bullets (list of lists of strings matching the exact count per role).\n\n"
-        f"TARGET JOB DESCRIPTION:\n{job_text[:4000]}\n\n"
-        f"CURRENT TAILORED SECTIONS:\n{json.dumps({'headline': tailored['headline'], 'summary_text': tailored['summary_text'], 'experience_bullets': [[b for b in exp['bullets']] for exp in tailored['experience']]}, ensure_ascii=False)}"
+        f"{lp_block}"
+        f"TARGET JOB DESCRIPTION:\n{job_text[:3500]}\n\n"
+        f"CURRENT TAILORED SECTIONS:\n{json.dumps({'headline': tailored['headline'], 'summary_text': tailored['summary_text'], 'core_skills': tailored['core_skills'], 'experience_bullets': [[b for b in exp['bullets']] for exp in tailored['experience']]}, ensure_ascii=False)}"
     )
 
     try:
@@ -564,6 +669,8 @@ def _llm_polish_cv(
             tailored["headline"] = parsed["headline"].strip()
         if isinstance(parsed.get("summary_text"), str) and parsed["summary_text"].strip():
             tailored["summary_text"] = parsed["summary_text"].strip()
+        if isinstance(parsed.get("core_skills"), list) and parsed["core_skills"]:
+            tailored["core_skills"] = [str(s) for s in parsed["core_skills"]]
         exp_bullets = parsed.get("experience_bullets")
         if isinstance(exp_bullets, list) and len(exp_bullets) == len(tailored["experience"]):
             for idx, new_bullets in enumerate(exp_bullets):
@@ -584,12 +691,23 @@ def tailor_cv(
     custom_prompt: str = "",
     custom_placement: str = "latest_role",
 ) -> Dict[str, Any]:
-    """Tailor the base CV to any target job description (data/AI OR recruiting/BDR/sales/people) without fabricating facts."""
-    custom_items = _parse_custom_prompt_items(custom_prompt)
-    profile = extract_job_profile(job_text, job_title, custom_prompt=custom_prompt)
+    """Tailor the base CV to any target job description (data/AI OR recruiting/BDR/sales/people) and execute Live Prompt instructions."""
+    lp = parse_live_prompt(custom_prompt)
+    custom_items = lp["add_items"]
+    boost_terms = lp["boost_terms"]
+    exclude_terms = lp["exclude_terms"]
+
+    effective_title_override = job_title.strip() or lp["role_override"]
+    boost_text = " ".join(boost_terms + custom_items)
+    profile = extract_job_profile(job_text, effective_title_override, custom_prompt=boost_text)
     job_lower = profile["lower_text"]
     job_tokens = profile["tokens"]
     role_track = profile["role_track"]
+
+    # If user explicitly asked to avoid data-science focus in Live Prompt, pivot to people/recruiting/sales track
+    if lp["avoid_data_focus"] and role_track == "data_analytics":
+        role_track = "recruiting" if any(k in job_lower for k in ["recruit", "hiring", "talent", "driver"]) else "sales_bdr"
+        profile["role_track"] = role_track
 
     tailored: Dict[str, Any] = {
         "name": base_cv["name"],
@@ -737,7 +855,34 @@ def tailor_cv(
         for _, _, cat_name, items in scored_cats
     ]
 
-    # 6. Inject user-supplied Live Prompt experience/task into the chosen CV section
+    # 6. Apply Live Prompt instructions: boost emphasis, apply exclusions, and add cleaned factual experience items
+    if boost_terms:
+        changes_summary.append(f"Applied Live Prompt emphasis on: {', '.join(boost_terms[:6])}.")
+
+    if exclude_terms:
+        # Filter excluded terms from Core Skills (keep at least 4) and Projects (keep at least 3)
+        filtered_skills = [
+            s for s in tailored["core_skills"]
+            if not any(ex in s.lower() for ex in exclude_terms)
+        ]
+        if len(filtered_skills) >= 4:
+            tailored["core_skills"] = filtered_skills
+
+        filtered_projects = [
+            p for p in tailored["projects"]
+            if not any(ex in f"{p['client']} {p['text']}".lower() for ex in exclude_terms)
+        ]
+        if len(filtered_projects) >= 3:
+            tailored["projects"] = filtered_projects
+
+        # De-prioritize excluded terms inside experience bullets (move to bottom or drop if specific project excluded)
+        for exp in tailored["experience"]:
+            kept = [b for b in exp["bullets"] if not any(ex in b.lower() for ex in exclude_terms)]
+            if len(kept) >= 2:
+                exp["bullets"] = kept
+
+        changes_summary.append(f"Applied Live Prompt exclusions/de-emphasis for: {', '.join(exclude_terms[:6])}.")
+
     if custom_items:
         placement = (custom_placement or "latest_role").strip().lower()
         if placement == "projects":
@@ -747,7 +892,7 @@ def tailor_cv(
                     tailored["projects"].insert(0, {"client": head.strip(), "text": rest.strip()})
                 else:
                     tailored["projects"].insert(0, {"client": "Highlighted Experience", "text": item})
-            changes_summary.append("Added your Live Prompt experience/task at the top of Projects & Impact.")
+            changes_summary.append("Included your requested experience/task at the top of Projects & Impact.")
         else:
             for item in reversed(custom_items):
                 formatted = item
@@ -760,18 +905,19 @@ def tailor_cv(
                 tailored["summary_text"] = (
                     f"{tailored['summary_text']} Highlighted experience: **{joined_note}**."
                 )
-                changes_summary.append("Added your Live Prompt experience/task to Professional Summary and Latest Role.")
+                changes_summary.append("Included your requested experience/task in Professional Summary and Latest Role.")
             else:
-                changes_summary.append("Added your Live Prompt experience/task at the top of Latest Role (June 2026 – Present).")
+                changes_summary.append("Included your requested experience/task at the top of Latest Role (June 2026 – Present).")
 
-    # Optional LLM polish
+    # Optional LLM polish (auto-runs if an API key is supplied or present in server env and Live Prompt is provided)
     effective_key = api_key.strip() or (
         os.environ.get("ANTHROPIC_API_KEY", "") if provider == "anthropic" else os.environ.get("OPENAI_API_KEY", "")
     )
-    llm_status = "Rule-based tailoring (no API key required)"
-    if use_llm and effective_key:
-        extra_context = f"\n\nUSER LIVE PROMPT TO INCLUDE:\n{custom_prompt}" if custom_prompt.strip() else ""
-        tailored, llm_status = _llm_polish_cv(tailored, job_text + extra_context, effective_key, provider)
+    llm_status = "Rule-based tailoring + Live Prompt interpreter"
+    if (use_llm or bool(lp["raw"])) and effective_key:
+        tailored, llm_status = _llm_polish_cv(
+            tailored, job_text, effective_key, provider, live_prompt=lp["raw"]
+        )
         changes_summary.append(llm_status)
 
     return {
@@ -819,14 +965,22 @@ def _llm_polish_letter(
     role_title: str,
     api_key: str,
     provider: str = "openai",
+    live_prompt: str = "",
 ) -> str:
-    """Optionally polish the motivation letter with OpenAI or Anthropic without inventing facts."""
+    """Optionally polish the motivation letter with OpenAI or Anthropic, following Live Prompt as official instructions."""
+    lp_block = (
+        f"OFFICIAL USER LIVE PROMPT INSTRUCTIONS (HIGHEST PRIORITY — FOLLOW CAREFULLY):\n{live_prompt[:2000]}\n\n"
+        if live_prompt and live_prompt.strip()
+        else ""
+    )
     prompt = (
-        "Polish the following motivation letter so it reads naturally and persuasively for the target job description.\n"
+        "Polish the following motivation letter so it reads naturally and persuasively for the target job description "
+        "and follows the user's Live Prompt instructions.\n"
         "STRICT RULES:\n"
-        "1. NEVER fabricate skills, tools, companies, metrics, or degrees not present in the draft.\n"
+        "1. NEVER fabricate skills, tools, companies, metrics, or degrees not present in the draft or explicitly supplied in the Live Prompt.\n"
         "2. Keep it concise (3–4 short paragraphs, under 320 words) so it fits cleanly on 1 page.\n"
         "3. Return ONLY the plain-text motivation letter (greeting through sign-off), no commentary.\n\n"
+        f"{lp_block}"
         f"TARGET ROLE: {role_title}\n"
         f"JOB DESCRIPTION:\n{job_text[:3500]}\n\n"
         f"DRAFT LETTER:\n{letter_text}"
@@ -889,7 +1043,8 @@ def generate_motivation_letter(
     company = company_name.strip() or detect_company_name(job_text)
     matched = analysis.get("matched_keywords") or []
     focus_areas = analysis.get("focus_areas") or []
-    custom_items = _parse_custom_prompt_items(custom_prompt)
+    lp = parse_live_prompt(custom_prompt)
+    custom_items = lp["add_items"]
 
     greeting = f"Dear {company} Hiring Team," if company else "Dear Hiring Manager,"
     org_ref = company if company else "your organization"
@@ -898,7 +1053,7 @@ def generate_motivation_letter(
     if custom_items:
         joined_custom = "; ".join(i.rstrip(".") for i in custom_items)
         custom_letter_clause = (
-            f" Specifically relevant to this role, I bring hands-on experience in {joined_custom}."
+            f" Specifically relevant to this role, I bring hands-on experience in: {joined_custom}."
         )
 
     # Fix: generate a people/communication/psychology/B2B-focused letter for Recruiting & BDR/Sales roles
@@ -975,13 +1130,30 @@ def generate_motivation_letter(
             f"I look forward to discussing how I can contribute to {org_ref}."
         )
 
-    body_text = f"{greeting}\n\n{p1}\n\n{p2}\n\n{p3}\n\n{p4}\n\nBest regards,\n{base_cv['name']}"
+    # Respect Live Prompt tone/length requests (concise / warmer / formal)
+    paragraphs = [p1, p2, p3, p4]
+    if lp["concise"]:
+        paragraphs = [p1, p2, p4]
+    if lp["warm"]:
+        paragraphs[0] = paragraphs[0].replace(
+            "I am writing to express my strong interest in",
+            "I am excited to apply for",
+        )
+        signoff = f"Warm regards,\n{base_cv['name']}"
+    elif lp["formal"]:
+        signoff = f"Sincerely,\n{base_cv['name']}"
+    else:
+        signoff = f"Best regards,\n{base_cv['name']}"
+
+    body_text = f"{greeting}\n\n" + "\n\n".join(paragraphs) + f"\n\n{signoff}"
 
     effective_key = api_key.strip() or (
         os.environ.get("ANTHROPIC_API_KEY", "") if provider == "anthropic" else os.environ.get("OPENAI_API_KEY", "")
     )
-    if use_llm and effective_key:
-        body_text = _llm_polish_letter(body_text, job_text, role_title, effective_key, provider)
+    if (use_llm or bool(lp["raw"])) and effective_key:
+        body_text = _llm_polish_letter(
+            body_text, job_text, role_title, effective_key, provider, live_prompt=lp["raw"]
+        )
 
     return {
         "name": base_cv["name"],
