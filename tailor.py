@@ -554,6 +554,7 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
         "add_items": [],
         "new_sections": [],
         "company_bullets": [],
+        "company_title_changes": [],
         "add_tech_skills": [],
         "add_core_skills": [],
         "concise": False,
@@ -565,22 +566,59 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
     if not result["raw"]:
         return result
 
+    # Strip meta-instruction wrappers like "Do not include the following instructions in the CV, just the part in brackets:"
+    # Fix: prevents "Do not include ..." from ever triggering the "include" bullet rule or leaking into CV text
+    cleaned_raw = re.sub(
+        r"^(?:please\s+)?(?:do\s+not|don'?t|never)\s+include\s+(?:the\s+following\s+)?instructions?[^:\n]*:\s*",
+        "",
+        result["raw"],
+        flags=re.I,
+    ).strip()
+
     # Step 0: Segment multi-step prompts on transition markers ("First,", "Next,", "Second,", "Third,", "Also,", "Finally,")
     step_splitter = re.compile(
         r"(?:^|\n+|\.\s+)(?=(?:first|second|third|next|then|also|finally|lastly)\s*[,:]?\s+)",
         flags=re.I,
     )
-    segments = [s.strip() for s in step_splitter.split(result["raw"]) if s.strip()]
+    segments = [s.strip() for s in step_splitter.split(cleaned_raw) if s.strip()]
 
     def _split_terms(chunk: str) -> List[str]:
         chunk = re.sub(r"\b(?:my|the|any|all|on|in|for|skills?|experience|background|focus|section|project|bullet)\b", " ", chunk, flags=re.I)
         parts = re.split(r",|\band\b|\b&\b|/", chunk, flags=re.I)
         return [re.sub(r"\s+", " ", t).strip(" .:-") for t in parts if len(t.strip(" .:-")) >= 2]
 
+    def _extract_target_company(text: str) -> str:
+        m = re.search(
+            r"(?:place\s+(?:it\s+)?(?:in|under)|put\s+(?:it\s+)?(?:in|under)|add\s+(?:to|in|under)|in|under|for)\s+(?:the\s+)?([A-Z][A-Za-z0-9&.\-\s]{2,40}?)(?:\s+(?:experience|section|role)\b|\s*[,:]|$)",
+            text,
+            flags=re.I,
+        )
+        if m:
+            cand = m.group(1).strip(" .,:;")
+            if cand.lower() not in {"the cv", "cv", "my cv", "brackets", "quotes", "summary", "projects", "technical skills", "core skills"}:
+                return cand
+        return ""
+
+    def _extract_title_change(text: str) -> str:
+        m = re.search(
+            r"(?:change|update|rename|set)\s+(?:the\s+|its\s+)?(?:role\s+|job\s+)?title\s+to\s+([^:\n\"“”\[\]]+)",
+            text,
+            flags=re.I,
+        )
+        if m:
+            return m.group(1).strip(" .,:;")
+        return ""
+
     remaining_clauses: List[str] = []
 
     for seg in segments:
         seg_clean = re.sub(r"^(?:first|second|third|next|then|also|finally|lastly)\s*[,:]?\s+", "", seg, flags=re.I).strip()
+        seg_clean = re.sub(
+            r"^(?:please\s+)?(?:do\s+not|don'?t|never)\s+include\s+(?:the\s+following\s+)?instructions?[^:\n]*:\s*",
+            "",
+            seg_clean,
+            flags=re.I,
+        ).strip()
         seg_low = seg_clean.lower()
 
         # Command A: Add a brand-new Experience section
@@ -596,7 +634,7 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
             seg_clean,
             flags=re.I,
         )
-        if m_tech:
+        if m_tech and not re.search(r"\b(?:do\s+not|don'?t|never)\s+include\b", seg_low):
             skills_raw = m_tech.group(1).strip(" .,\"'")
             for sk in re.split(r",|\band\b", skills_raw, flags=re.I):
                 sk = sk.strip(" .,\"'")
@@ -609,43 +647,68 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
             seg_clean,
             flags=re.I,
         )
-        if m_core:
+        if m_core and not re.search(r"\b(?:do\s+not|don'?t|never)\s+include\b", seg_low):
             skills_raw = m_core.group(1).strip(" .,\"'")
             if skills_raw:
                 result["add_core_skills"].append(skills_raw)
             continue
 
-        # Command C: Add a bullet specifically to a named company section (extracting quoted bullet text if provided!)
+        # Command C (Universal Instruction vs Quoted/Bracketed CV Text separator):
+        # Everything OUTSIDE "..." / “...” / [...] is treated strictly as instructions (target company, title change, etc.);
+        # ONLY the text INSIDE quotes/brackets is placed into the CV!
+        quote_pattern = re.compile(r'"([^"]{12,})(?:"|$)|“([^”]{12,})(?:”|$)|\[([^\]]{12,})(?:\]|$)', flags=re.DOTALL)
+        quoted_matches = [next(g for g in m.groups() if g is not None).strip() for m in quote_pattern.finditer(seg_clean)]
+        if quoted_matches:
+            instruction_part = quote_pattern.sub("", seg_clean).strip()
+            target_company = _extract_target_company(instruction_part)
+            new_role_title = _extract_title_change(instruction_part)
+
+            if new_role_title and target_company:
+                result["company_title_changes"].append({"company": target_company, "new_role": new_role_title})
+
+            # Preserve concise context like "2 year BDR" if mentioned in instruction_part alongside a single quoted bullet
+            m_yrs = re.search(r"(\d+\s*[\-\s]?years?\s+BDR)", instruction_part, flags=re.I)
+
+            for q_block in quoted_matches:
+                # If multi-line inside quotes, each non-empty line is a bullet; if single paragraph, keep intact as 1 cohesive bullet
+                q_lines = [re.sub(r"^[\-\*•\d\.\)\s]+", "", ln.strip()).strip() for ln in q_block.splitlines() if ln.strip()]
+                for q_ln in q_lines:
+                    bullet_txt = re.sub(r"\s+", " ", q_ln).strip(" ")
+                    if m_yrs and "bdr" not in bullet_txt.lower():
+                        bullet_txt = f"**{m_yrs.group(1).strip()}:** {bullet_txt}"
+                    if not bullet_txt.endswith("."):
+                        bullet_txt += "."
+                    if target_company:
+                        result["company_bullets"].append({"company": target_company, "bullet": bullet_txt})
+                    else:
+                        result["add_items"].append(bullet_txt)
+            continue
+
+        # Command D: Named company section instruction without quotes (e.g. "In Trizma Neuro, change the title to ..." or "In Vox Code: ...")
+        target_company = _extract_target_company(seg_clean)
+        new_role_title = _extract_title_change(seg_clean)
+        if target_company and new_role_title:
+            result["company_title_changes"].append({"company": target_company, "new_role": new_role_title})
+            continue
+
         m_comp = re.search(
-            r"^(?:in|under|for)\s+(?:the\s+)?([A-Z][A-Za-z0-9&.\-\s]{2,40}?)\s*(?:section|role|experience)?\s*[,:]\s*(.+)",
+            r"^(?:place\s+(?:in|under)|in|under|for)\s+(?:the\s+)?([A-Z][A-Za-z0-9&.\-\s]{2,40}?)\s*(?:section|role|experience)?\s*[,:]\s*(.+)",
             seg_clean,
             flags=re.I | re.DOTALL,
         )
         if m_comp:
             target_company = m_comp.group(1).strip(" .,:;")
             rest = m_comp.group(2).strip()
-            quoted = re.findall(r'"([^"]{10,})"', rest)
-            if quoted:
-                bullet_txt = quoted[0].strip(" .")
-                # Preserve concise context like "2 year BDR" if mentioned outside quotes
-                m_yrs = re.search(r"(\d+\s*[\-\s]?years?\s+BDR|BDR)", rest, flags=re.I)
-                if m_yrs and "bdr" not in bullet_txt.lower():
-                    bullet_txt = f"**{m_yrs.group(1).strip()}:** {bullet_txt}"
-                if not bullet_txt.endswith("."):
-                    bullet_txt += "."
-                result["company_bullets"].append({"company": target_company, "bullet": bullet_txt})
+            cleaned_rest = re.sub(
+                r"^(?:please\s+)?(?:add|include|mention)\s+(?:that\s+i\s+|my\s+)?",
+                "",
+                rest,
+                flags=re.I,
+            ).strip(" .")
+            if cleaned_rest:
+                cleaned_rest = cleaned_rest[0].upper() + cleaned_rest[1:] + "."
+                result["company_bullets"].append({"company": target_company, "bullet": cleaned_rest})
                 continue
-            else:
-                cleaned_rest = re.sub(
-                    r"^(?:please\s+)?(?:add|include|mention)\s+(?:that\s+i\s+|my\s+)?",
-                    "",
-                    rest,
-                    flags=re.I,
-                ).strip(" .")
-                if cleaned_rest:
-                    cleaned_rest = cleaned_rest[0].upper() + cleaned_rest[1:] + "."
-                    result["company_bullets"].append({"company": target_company, "bullet": cleaned_rest})
-                    continue
 
         # Otherwise split into normal instruction clauses
         for line in seg_clean.splitlines():
@@ -702,11 +765,12 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
             result["boost_terms"].extend(_split_terms(boost_target))
 
         # 6. Detect add / include / mention experience directives OR standalone factual experience statements
+        is_negated_include = bool(re.search(r"\b(?:do\s+not|don'?t|never|not)\s+(?:include|add|mention|put)\b", low))
         is_pure_directive = bool(
-            m_excl or m_boost or m_role
-            or re.search(r"^(?:please\s+)?(?:make|keep|change|rewrite|tone|use\s+a)\b", low)
+            m_excl or m_boost or m_role or is_negated_include
+            or re.search(r"^(?:please\s+)?(?:make|keep|change|rewrite|tone|use\s+a|do\s+not|don'?t|place\s+in|update\s+the)\b", low)
         )
-        m_add = re.search(
+        m_add = None if is_negated_include else re.search(
             r"(?:^|\b)(?:please\s+)?(?:add|include|mention)\s+(?:that\s+i\s+|my\s+experience\s+(?:with|in|of)\s+|experience\s*[:\-]\s*|that\s+)?(.+)",
             clause,
             flags=re.I,
@@ -1088,6 +1152,15 @@ def tailor_cv(
                 tailored["experience"].insert(insert_idx, new_entry)
             changes_summary.append(f"Added new experience section: {sec['company']} – {sec['role']} ({sec['dates']}).")
 
+    if lp["company_title_changes"]:
+        for tc in lp["company_title_changes"]:
+            co_idx, _ = _match_experience_company_index(tc["company"], tc["company"], tailored["experience"])
+            if co_idx >= 0:
+                tailored["experience"][co_idx]["role"] = tc["new_role"]
+                changes_summary.append(
+                    f"Updated role title for {tailored['experience'][co_idx]['company']} to: {tc['new_role']}."
+                )
+
     if lp["company_bullets"]:
         for cb in lp["company_bullets"]:
             co_idx, _ = _match_experience_company_index(cb["company"], cb["company"], tailored["experience"])
@@ -1327,7 +1400,7 @@ def generate_motivation_letter(
     matched = analysis.get("matched_keywords") or []
     focus_areas = analysis.get("focus_areas") or []
     lp = parse_live_prompt(custom_prompt)
-    custom_items = lp["add_items"]
+    custom_items = list(lp["add_items"]) + [cb["bullet"] for cb in lp["company_bullets"]]
 
     greeting = f"Dear {company} Hiring Team," if company else "Dear Hiring Manager,"
     org_ref = company if company else "your organization"
