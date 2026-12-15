@@ -3,6 +3,7 @@ import os
 import re
 from flask import Flask, jsonify, render_template, request, send_file
 
+from cv_parser import parse_uploaded_cv
 from export import (
     build_document_name,
     build_letter_document_name,
@@ -13,6 +14,7 @@ from export import (
     render_cv_html,
     render_letter_html,
 )
+from salary_estimator import estimate_salary
 from tailor import generate_motivation_letter, load_base_cv, tailor_cv
 
 app = Flask(__name__)
@@ -41,11 +43,55 @@ def get_base_cv():
     })
 
 
+@app.route("/api/upload-cv", methods=["POST"])
+def api_upload_cv():
+    # Feature: allow uploading a .pdf, .docx, or .json CV version to use as the active base CV
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return jsonify({"error": "Please select a .pdf, .docx, or .json CV file to upload."}), 400
+    file_bytes = f.read()
+    if len(file_bytes) > 10 * 1024 * 1024:
+        return jsonify({"error": "File is too large (max 10 MB)."}), 400
+    try:
+        uploaded_base, summary = parse_uploaded_cv(f.filename, file_bytes, BASE_CV)
+        preview_res = tailor_cv(uploaded_base, uploaded_base.get("headline") or "Data Analyst", job_title="Data Analyst")
+    except Exception as exc:
+        return jsonify({"error": f"Could not parse uploaded CV: {exc}"}), 400
+    return jsonify({
+        "base_cv": uploaded_base,
+        "cv": preview_res["cv"],
+        "html": render_cv_html(preview_res["cv"]),
+        "filename": f.filename,
+        "summary": summary,
+    })
+
+
+@app.route("/api/estimate-salary", methods=["POST"])
+def api_estimate_salary():
+    # Feature: live web-researched Salary Estimator by job role, country, and company
+    payload = request.get_json(force=True) or {}
+    job_text = (payload.get("job_text") or "").strip()
+    job_title = (payload.get("job_title") or "").strip()
+    country = (payload.get("country") or "").strip()
+    company = (payload.get("company") or "").strip()
+    if not job_text and not job_title:
+        return jsonify({"error": "Please paste a job role or description first."}), 400
+    est = estimate_salary(
+        job_text=job_text,
+        job_title=job_title,
+        country_override=country,
+        company_override=company,
+    )
+    return jsonify(est)
+
+
 @app.route("/api/tailor", methods=["POST"])
 def api_tailor():
     payload = request.get_json(force=True) or {}
     job_text = (payload.get("job_text") or "").strip()
     job_title = (payload.get("job_title") or "").strip()
+    # Feature: use uploaded CV version if supplied, otherwise default saved BASE_CV
+    active_base = payload.get("base_cv") if isinstance(payload.get("base_cv"), dict) else BASE_CV
     # Feature: accept Live Prompt experience/task to include in both CV and Motivation Letter
     custom_prompt = (payload.get("custom_prompt") or "").strip()
     custom_placement = (payload.get("custom_placement") or "auto").strip()
@@ -57,7 +103,7 @@ def api_tailor():
         return jsonify({"error": "Please paste a job role or job description."}), 400
 
     result = tailor_cv(
-        base_cv=BASE_CV,
+        base_cv=active_base,
         job_text=job_text,
         job_title=job_title,
         use_llm=use_llm,
@@ -68,7 +114,7 @@ def api_tailor():
     )
     # Feature: automatically generate personalized motivation letter from the same job description + Live Prompt
     letter = generate_motivation_letter(
-        base_cv=BASE_CV,
+        base_cv=active_base,
         tailored_cv=result["cv"],
         analysis=result["analysis"],
         job_text=job_text,
@@ -92,6 +138,7 @@ def api_motivation_letter():
     payload = request.get_json(force=True) or {}
     job_text = (payload.get("job_text") or "").strip()
     job_title = (payload.get("job_title") or "").strip()
+    active_base = payload.get("base_cv") if isinstance(payload.get("base_cv"), dict) else BASE_CV
     company_name = (payload.get("company_name") or "").strip()
     custom_prompt = (payload.get("custom_prompt") or "").strip()
     custom_placement = (payload.get("custom_placement") or "auto").strip()
@@ -103,7 +150,7 @@ def api_motivation_letter():
         return jsonify({"error": "Please paste a job role or job description."}), 400
 
     result = tailor_cv(
-        base_cv=BASE_CV,
+        base_cv=active_base,
         job_text=job_text,
         job_title=job_title,
         use_llm=False,
@@ -111,7 +158,7 @@ def api_motivation_letter():
         custom_placement=custom_placement,
     )
     letter = generate_motivation_letter(
-        base_cv=BASE_CV,
+        base_cv=active_base,
         tailored_cv=result["cv"],
         analysis=result["analysis"],
         job_text=job_text,

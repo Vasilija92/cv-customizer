@@ -241,6 +241,72 @@
       border-radius: 6px;
       margin-bottom: 12px;
     }
+    .upload-box {
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      margin-bottom: 14px;
+    }
+    .upload-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 6px;
+    }
+    .upload-badge {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .salary-card {
+      margin-top: 14px;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 12px;
+      background: #f8fbff;
+    }
+    .salary-range-main {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 2px;
+    }
+    .salary-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .salary-company-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: #fff;
+      border: 1px solid var(--border);
+    }
+    .salary-sources {
+      margin: 8px 0 0 16px;
+      padding: 0;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .salary-sources li { margin-bottom: 5px; }
+    .salary-sources a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    .salary-override-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .salary-override-row input {
+      margin-bottom: 0;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
   </style>
 </head>
 <body>
@@ -258,6 +324,19 @@
   <main class="layout">
     <section class="panel">
       <div class="note-clean">Hidden white-text note removed from base CV template.</div>
+
+      <!-- Feature: upload a custom CV version (.pdf, .docx, .json) to use as the active base CV -->
+      <div class="upload-box">
+        <div style="font-size:12px; font-weight:700; color:var(--text);">Upload CV Version (optional — .pdf, .docx, or .json)</div>
+        <div class="upload-row">
+          <input type="file" id="cv-upload-input" accept=".pdf,.docx,.json" style="margin:0; padding:4px; font-size:12px; flex:1; min-width:160px;" />
+          <button class="btn btn-secondary" style="padding:6px 10px; font-size:12px;" id="btn-upload-cv" onclick="uploadCvFile()">Upload CV</button>
+        </div>
+        <div class="upload-badge">
+          <span id="cv-source-label">Active base CV: <strong>Default saved CV</strong></span>
+          <button class="sample-btn" id="btn-reset-cv" style="display:none;" onclick="resetToDefaultCv()">Reset to Default</button>
+        </div>
+      </div>
 
       <h2>1. Import Job Role / Description</h2>
       <div class="samples">
@@ -301,10 +380,14 @@
         </div>
       </div>
 
-      <div style="display:flex; gap:8px;">
-        <button class="btn btn-primary" id="btn-tailor" onclick="runTailor()">Customize CV</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-primary" style="flex:1;" id="btn-tailor" onclick="runTailor()">Customize CV</button>
         <!-- Feature: generate personalized motivation letter from the same Job Description / Prompt box -->
-        <button class="btn btn-secondary" id="btn-letter" style="width:100%;" onclick="runMotivationLetter()">Write Motivation Letter</button>
+        <button class="btn btn-secondary" id="btn-letter" style="flex:1;" onclick="runMotivationLetter()">Write Motivation Letter</button>
+      </div>
+      <div style="margin-top:8px;">
+        <!-- Feature: live web-researched Salary Estimator from the same Job Description / Prompt box -->
+        <button class="btn btn-secondary" style="width:100%;" id="btn-salary" onclick="runSalaryEstimate()">Estimate Expected Salary Range</button>
       </div>
       <div class="status-msg" id="status-msg"></div>
 
@@ -328,6 +411,47 @@
 
         <label>Tailoring Summary</label>
         <ul class="changes-list" id="changes-list"></ul>
+      </div>
+
+      <!-- Feature: Live-researched Salary Estimator card alongside ATS Match -->
+      <div class="salary-card" id="salary-box" style="display:none;">
+        <div class="score-row">
+          <div>
+            <div style="font-size:11.5px; color:var(--muted); font-weight:700; text-transform:uppercase;">Salary Estimator (Live Research)</div>
+            <div id="salary-role-meta" style="font-weight:700; font-size:13.5px; margin-top:2px;">—</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px; color:var(--muted); font-weight:600;">COUNTRY</div>
+            <div id="salary-country-badge" class="pill pill-match" style="margin-top:2px;">—</div>
+          </div>
+        </div>
+
+        <div id="salary-loading" style="font-size:12.5px; color:var(--muted); display:none;">Researching live listed salaries for this role and country...</div>
+
+        <div id="salary-content" style="display:none;">
+          <div style="margin-top:6px;">
+            <div style="font-size:11.5px; color:var(--muted); font-weight:600;">EXPECTED MARKET SALARY RANGE</div>
+            <div class="salary-range-main" id="salary-market-annual">—</div>
+            <div class="salary-sub" id="salary-market-monthly"></div>
+            <div class="salary-sub" id="salary-market-median"></div>
+          </div>
+
+          <div class="salary-company-box">
+            <div style="font-size:11.5px; color:var(--muted); font-weight:600;" id="salary-company-title">COMPANY-SPECIFIC RANGE</div>
+            <div id="salary-company-range" style="font-weight:700; font-size:13.5px; color:var(--text); margin-top:2px;">—</div>
+            <div id="salary-company-note" class="salary-sub"></div>
+          </div>
+
+          <div class="salary-override-row">
+            <input type="text" id="salary-country-input" placeholder="Country (e.g. Serbia, Germany, USA)" />
+            <input type="text" id="salary-company-input" placeholder="Company (optional)" />
+            <button class="btn btn-secondary" style="padding:6px 10px; font-size:12px; white-space:nowrap;" onclick="runSalaryEstimate(true)">Re-check</button>
+          </div>
+
+          <div id="salary-methodology" class="salary-sub" style="margin-top:8px;"></div>
+          <label style="margin-top:8px;">Researched Sources</label>
+          <ul class="salary-sources" id="salary-sources"></ul>
+        </div>
       </div>
     </section>
 
@@ -379,10 +503,143 @@
 
   <script>
     let currentCv = null;
+    // Feature: keep uploaded CV version as active base CV until reset
+    let uploadedBaseCv = null;
     // Feature: store generated motivation letter state alongside tailored CV
     let currentLetter = null;
     // Change: default role name uses clean space (no underscore) for '<person>-<role> - CV <month> <year>'
     let currentTitle = "Data Analyst";
+
+    async function uploadCvFile() {
+      const input = document.getElementById("cv-upload-input");
+      const status = document.getElementById("status-msg");
+      if (!input.files || !input.files.length) {
+        status.textContent = "Please choose a .pdf, .docx, or .json CV file first.";
+        return;
+      }
+      const btn = document.getElementById("btn-upload-cv");
+      btn.disabled = true;
+      status.textContent = "Uploading and parsing CV...";
+      try {
+        const fd = new FormData();
+        fd.append("file", input.files[0]);
+        const res = await fetch("/api/upload-cv", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to upload CV");
+        uploadedBaseCv = data.base_cv;
+        currentCv = data.cv;
+        renderPreview(data.html);
+        switchTab("preview");
+        document.getElementById("cv-source-label").innerHTML =
+          `Active base CV: <strong>${data.filename}</strong>`;
+        document.getElementById("btn-reset-cv").style.display = "inline-block";
+        status.textContent = data.summary;
+      } catch (err) {
+        status.textContent = "Upload error: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function resetToDefaultCv() {
+      uploadedBaseCv = null;
+      document.getElementById("cv-upload-input").value = "";
+      document.getElementById("cv-source-label").innerHTML =
+        `Active base CV: <strong>Default saved CV</strong>`;
+      document.getElementById("btn-reset-cv").style.display = "none";
+      const res = await fetch("/api/base-cv");
+      const data = await res.json();
+      currentCv = data.cv;
+      renderPreview(data.html);
+      document.getElementById("status-msg").textContent = "Restored default saved CV.";
+    }
+
+    function renderSalaryEstimate(est) {
+      document.getElementById("salary-box").style.display = "block";
+      document.getElementById("salary-loading").style.display = "none";
+      document.getElementById("salary-content").style.display = "block";
+
+      document.getElementById("salary-role-meta").textContent =
+        `${est.role} (${est.seniority})`;
+      document.getElementById("salary-country-badge").textContent = est.country;
+      if (!document.getElementById("salary-country-input").value) {
+        document.getElementById("salary-country-input").placeholder = `Country (${est.country})`;
+      }
+      if (est.company && !document.getElementById("salary-company-input").value) {
+        document.getElementById("salary-company-input").placeholder = `Company (${est.company})`;
+      }
+
+      if (est.market_range) {
+        document.getElementById("salary-market-annual").textContent = est.market_range.formatted_annual;
+        document.getElementById("salary-market-monthly").textContent = est.market_range.formatted_monthly;
+        document.getElementById("salary-market-median").textContent = `Median: ${est.market_range.formatted_median}`;
+      } else {
+        document.getElementById("salary-market-annual").textContent = "No numeric market listings found";
+        document.getElementById("salary-market-monthly").textContent = "";
+        document.getElementById("salary-market-median").textContent = "";
+      }
+
+      const compTitle = document.getElementById("salary-company-title");
+      const compRange = document.getElementById("salary-company-range");
+      const compNote = document.getElementById("salary-company-note");
+      if (est.company && est.company_range) {
+        compTitle.textContent = `${est.company.toUpperCase()} — COMPANY-SPECIFIC RANGE`;
+        compRange.textContent = `${est.company_range.formatted_annual} (${est.company_range.formatted_monthly})`;
+        compNote.textContent = est.company_note || "";
+      } else {
+        compTitle.textContent = est.company ? `${est.company.toUpperCase()} — COMPANY CHECK` : "COMPANY-SPECIFIC RANGE";
+        compRange.textContent = "Not publicly listed";
+        compNote.textContent = est.company_note || "";
+      }
+
+      document.getElementById("salary-methodology").textContent = est.methodology || "";
+
+      const srcUl = document.getElementById("salary-sources");
+      if (est.sources && est.sources.length) {
+        srcUl.innerHTML = est.sources.map(s => {
+          const scopeTag = s.scope === "company" ? "[Company] " : "";
+          const label = s.url
+            ? `<a href="${s.url}" target="_blank" rel="noopener">${s.source}</a>`
+            : `<strong>${s.source}</strong>`;
+          return `<li>${scopeTag}${label}: ${s.snippet || s.title}</li>`;
+        }).join("");
+      } else {
+        srcUl.innerHTML = "<li>No external salary snippets returned for this query.</li>";
+      }
+    }
+
+    async function runSalaryEstimate(useOverrides = false) {
+      const jobText = document.getElementById("job-text").value.trim();
+      const jobTitle = document.getElementById("job-title").value.trim();
+      if (!jobText && !jobTitle) {
+        document.getElementById("status-msg").textContent = "Please paste a job role or description first.";
+        return;
+      }
+      const box = document.getElementById("salary-box");
+      box.style.display = "block";
+      document.getElementById("salary-loading").style.display = "block";
+      document.getElementById("salary-content").style.display = "none";
+
+      const country = useOverrides ? document.getElementById("salary-country-input").value.trim() : "";
+      const company = useOverrides ? document.getElementById("salary-company-input").value.trim() : "";
+
+      const btn = document.getElementById("btn-salary");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/estimate-salary", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ job_text: jobText, job_title: jobTitle, country, company })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Salary estimation failed");
+        renderSalaryEstimate(data);
+      } catch (err) {
+        document.getElementById("salary-loading").textContent = "Salary research error: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
 
     const SAMPLES = {
       ai: {
@@ -478,6 +735,7 @@
           body: JSON.stringify({
             job_text: jobText,
             job_title: jobTitle,
+            base_cv: uploadedBaseCv,
             custom_prompt: document.getElementById("custom-prompt").value.trim(),
             custom_placement: document.getElementById("custom-placement").value,
             use_llm: document.getElementById("use-llm").checked,
@@ -491,6 +749,8 @@
         currentTitle = data.analysis.detected_title;
         renderPreview(data.html);
         renderAnalysis(data.analysis);
+        // Feature: automatically run live-researched Salary Estimator alongside ATS Match
+        runSalaryEstimate(false);
         // Feature: populate motivation letter tab automatically when customizing CV
         if (data.letter) {
           currentLetter = data.letter;
@@ -525,6 +785,7 @@
           body: JSON.stringify({
             job_text: jobText,
             job_title: jobTitle,
+            base_cv: uploadedBaseCv,
             custom_prompt: document.getElementById("custom-prompt").value.trim(),
             custom_placement: document.getElementById("custom-placement").value,
             use_llm: document.getElementById("use-llm").checked,
