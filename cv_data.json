@@ -289,6 +289,38 @@
       "detail_label": "Honors",
       "detail_text": "Led and won two business case studies; Student Representative 2012–13",
       "italic_label": true
+    },
+    {
+      "institution": "AFS Exchange Year",
+      "degree": "",
+      "dates": "2009 – 2010",
+      "detail_label": "",
+      "detail_text": "",
+      "italic_label": false
+    },
+    {
+      "institution": "IBO Crnjanski High School",
+      "degree": "IBO Programme",
+      "dates": "2005 – 2009",
+      "detail_label": "",
+      "detail_text": "",
+      "italic_label": false
+    },
+    {
+      "institution": "Russian Embassy School (Belgrade, Serbia)",
+      "degree": "Elementary School",
+      "dates": "2000 – 2005",
+      "detail_label": "",
+      "detail_text": "",
+      "italic_label": false
+    },
+    {
+      "institution": "SAAS Marina (Moscow, Russia)",
+      "degree": "",
+      "dates": "1998 – 2000",
+      "detail_label": "",
+      "detail_text": "",
+      "italic_label": false
     }
   ],
   "certifications": [
