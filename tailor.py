@@ -544,9 +544,70 @@ def _extract_new_experience_section(block: str) -> Dict[str, Any]:
     }
 
 
+def _parse_education_entries(raw_text: str) -> List[Dict[str, Any]]:
+    """Parse one or more education items (separated by newlines, semicolons, or year ranges like '2009 - 2010')."""
+    # Feature: parse multi-item Education Live Prompt text cleanly into structured CV education entries
+    entries: List[Dict[str, Any]] = []
+    date_re = re.compile(r"((?:19|20)\d{2}\s*[-–]\s*(?:(?:19|20)\d{2}|present))", flags=re.I)
+
+    # First split on newlines and semicolons
+    chunks: List[str] = []
+    for line in raw_text.splitlines():
+        for part in line.split(";"):
+            part = part.strip(" -–,;•*")
+            if part:
+                chunks.append(part)
+
+    # Further split any chunk that packs multiple "School YYYY - YYYY" items on one line
+    expanded: List[str] = []
+    for chunk in chunks:
+        matches = list(date_re.finditer(chunk))
+        if len(matches) <= 1:
+            expanded.append(chunk)
+        else:
+            start = 0
+            for m in matches:
+                seg = chunk[start : m.end()].strip(" -–,;•*")
+                if seg:
+                    expanded.append(seg)
+                start = m.end()
+            tail = chunk[start:].strip(" -–,;•*")
+            if tail and len(tail) >= 3:
+                expanded.append(tail)
+
+    for item in expanded:
+        m_date = date_re.search(item)
+        dates = ""
+        text_part = item
+        if m_date:
+            dates = re.sub(r"\s*[-–]\s*", " – ", m_date.group(1).strip())
+            text_part = (item[: m_date.start()] + " " + item[m_date.end() :]).strip(" -–,;:|")
+        text_part = re.sub(r"\s+", " ", text_part).strip(" -–,;:|")
+        if not text_part:
+            continue
+
+        # Split into Institution and Degree/Program if separated by " - " or " – "
+        institution = text_part
+        degree = ""
+        m_split = re.split(r"\s+[-–]\s+", text_part, maxsplit=1)
+        if len(m_split) == 2 and m_split[0].strip() and m_split[1].strip():
+            institution = m_split[0].strip()
+            degree = m_split[1].strip()
+
+        entries.append({
+            "institution": institution,
+            "degree": degree,
+            "dates": dates,
+            "detail_label": "",
+            "detail_text": "",
+            "italic_label": False,
+        })
+    return entries
+
+
 def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
     """Interpret Live Prompt as official multi-step user commands rather than literal copy-paste text."""
-    # Feature: execute structural commands (add new section, add company bullet, add technical/core skill, emphasize, remove, tone)
+    # Feature: execute structural commands (add new section, add company bullet, add education/certs/languages/projects/skills, emphasize, remove, tone)
     result: Dict[str, Any] = {
         "raw": (custom_prompt or "").strip(),
         "boost_terms": [],
@@ -555,6 +616,11 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
         "new_sections": [],
         "company_bullets": [],
         "company_title_changes": [],
+        "add_education": [],
+        "add_certifications": [],
+        "add_languages": [],
+        "add_projects": [],
+        "add_summary_notes": [],
         "add_tech_skills": [],
         "add_core_skills": [],
         "concise": False,
@@ -587,6 +653,25 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
         parts = re.split(r",|\band\b|\b&\b|/", chunk, flags=re.I)
         return [re.sub(r"\s+", " ", t).strip(" .:-") for t in parts if len(t.strip(" .:-")) >= 2]
 
+    def _extract_target_section(text: str) -> str:
+        """Detect if instruction targets a standard non-experience CV section (Education, Certifications, Languages, Projects, Summary, Skills)."""
+        low_t = text.lower()
+        if re.search(r"\b(?:in|under|to|into)\s+(?:the\s+|my\s+)?education(?:\s+section)?\b", low_t):
+            return "education"
+        if re.search(r"\b(?:in|under|to|into)\s+(?:the\s+|my\s+)?certifications?(?:\s+section)?\b", low_t):
+            return "certifications"
+        if re.search(r"\b(?:in|under|to|into)\s+(?:the\s+|my\s+)?languages?(?:\s+section)?\b", low_t):
+            return "languages"
+        if re.search(r"\b(?:in|under|to|into)\s+(?:the\s+|my\s+)?projects?(?:\s*&\s*impact)?(?:\s+section)?\b", low_t):
+            return "projects"
+        if re.search(r"\b(?:in|under|to|into)\s+(?:the\s+|my\s+)?(?:professional\s+)?summary(?:\s+section)?\b", low_t):
+            return "summary"
+        if re.search(r"\b(?:in|under|to|into)\s+(?:the\s+|my\s+)?technical\s+skills?(?:\s+section)?\b", low_t):
+            return "technical_skills"
+        if re.search(r"\b(?:in|under|to|into)\s+(?:the\s+|my\s+)?core\s+skills?(?:\s+section)?\b", low_t):
+            return "core_skills"
+        return ""
+
     def _extract_target_company(text: str) -> str:
         m = re.search(
             r"(?:place\s+(?:it\s+)?(?:in|under)|put\s+(?:it\s+)?(?:in|under)|add\s+(?:to|in|under)|in|under|for)\s+(?:the\s+)?([A-Z][A-Za-z0-9&.\-\s]{2,40}?)(?:\s+(?:experience|section|role)\b|\s*[,:]|$)",
@@ -595,7 +680,12 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
         )
         if m:
             cand = m.group(1).strip(" .,:;")
-            if cand.lower() not in {"the cv", "cv", "my cv", "brackets", "quotes", "summary", "projects", "technical skills", "core skills"}:
+            non_companies = {
+                "the cv", "cv", "my cv", "brackets", "quotes", "summary", "professional summary",
+                "projects", "projects & impact", "technical skills", "core skills",
+                "education", "certifications", "certification", "languages", "language",
+            }
+            if cand.lower() not in non_companies:
                 return cand
         return ""
 
@@ -656,10 +746,58 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
         # Command C (Universal Instruction vs Quoted/Bracketed CV Text separator):
         # Everything OUTSIDE "..." / “...” / [...] is treated strictly as instructions (target company, title change, etc.);
         # ONLY the text INSIDE quotes/brackets is placed into the CV!
-        quote_pattern = re.compile(r'"([^"]{12,})(?:"|$)|“([^”]{12,})(?:”|$)|\[([^\]]{12,})(?:\]|$)', flags=re.DOTALL)
+        quote_pattern = re.compile(r'"([^"]{6,})(?:"|$)|“([^”]{6,})(?:”|$)|\[([^\]]{6,})(?:\]|$)', flags=re.DOTALL)
         quoted_matches = [next(g for g in m.groups() if g is not None).strip() for m in quote_pattern.finditer(seg_clean)]
         if quoted_matches:
             instruction_part = quote_pattern.sub("", seg_clean).strip()
+            target_section = _extract_target_section(instruction_part)
+            if target_section == "education":
+                for q_block in quoted_matches:
+                    result["add_education"].extend(_parse_education_entries(q_block))
+                continue
+            if target_section == "certifications":
+                for q_block in quoted_matches:
+                    for ln in re.split(r"\n|;", q_block):
+                        ln = ln.strip(" -–,;•*")
+                        if ln:
+                            m_dt = re.search(r"((?:19|20)\d{2}|\d{2}\.\d{2}\.\d{4})", ln)
+                            dt = m_dt.group(1) if m_dt else ""
+                            title = ln.replace(dt, "").strip(" |–-,") if dt else ln
+                            result["add_certifications"].append({"title": title, "date": dt})
+                continue
+            if target_section == "languages":
+                for q_block in quoted_matches:
+                    for ln in re.split(r"\n|;|,|\|", q_block):
+                        ln = ln.strip(" -–,;•*")
+                        if ln:
+                            result["add_languages"].append(ln)
+                continue
+            if target_section == "projects":
+                for q_block in quoted_matches:
+                    for ln in [l.strip() for l in q_block.splitlines() if l.strip()]:
+                        if ":" in ln:
+                            head, rest = ln.split(":", 1)
+                            result["add_projects"].append({"client": head.strip(), "text": rest.strip()})
+                        else:
+                            result["add_projects"].append({"client": "Highlighted Project", "text": ln})
+                continue
+            if target_section == "summary":
+                for q_block in quoted_matches:
+                    result["add_summary_notes"].append(q_block.strip())
+                continue
+            if target_section == "technical_skills":
+                for q_block in quoted_matches:
+                    for sk in re.split(r",|;|\n", q_block):
+                        sk = sk.strip(" -–,;•*")
+                        if sk:
+                            result["add_tech_skills"].append(sk)
+                continue
+            if target_section == "core_skills":
+                for q_block in quoted_matches:
+                    for sk in [l.strip(" -–,;•*") for l in q_block.splitlines() if l.strip()]:
+                        result["add_core_skills"].append(sk)
+                continue
+
             target_company = _extract_target_company(instruction_part)
             new_role_title = _extract_title_change(instruction_part)
 
@@ -1170,6 +1308,31 @@ def tailor_cv(
             if not any(bullet_txt.lower() in b.lower() for b in tailored["experience"][target_idx]["bullets"]):
                 tailored["experience"][target_idx]["bullets"].insert(0, bullet_txt)
             changes_summary.append(f"Added requested bullet under {target_co}.")
+
+    if lp["add_education"]:
+        tailored["education"].extend(lp["add_education"])
+        changes_summary.append(
+            f"Added {len(lp['add_education'])} item(s) to Education: {', '.join(e['institution'] for e in lp['add_education'][:4])}."
+        )
+
+    if lp["add_certifications"]:
+        tailored["certifications"].extend(lp["add_certifications"])
+        changes_summary.append(f"Added {len(lp['add_certifications'])} item(s) to Certifications.")
+
+    if lp["add_languages"]:
+        for lang in lp["add_languages"]:
+            if lang not in tailored["languages"]:
+                tailored["languages"].append(lang)
+        changes_summary.append(f"Added to Languages: {', '.join(lp['add_languages'])}.")
+
+    if lp["add_projects"]:
+        for proj in reversed(lp["add_projects"]):
+            tailored["projects"].insert(0, proj)
+        changes_summary.append(f"Added {len(lp['add_projects'])} item(s) to Projects & Impact.")
+
+    if lp["add_summary_notes"]:
+        tailored["summary_text"] = f"{tailored['summary_text']} {' '.join(lp['add_summary_notes'])}"
+        changes_summary.append("Added requested note to Professional Summary.")
 
     if lp["add_tech_skills"]:
         existing_tech_low = {

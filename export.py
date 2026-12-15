@@ -100,20 +100,32 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
 
     edu_blocks = []
     for edu in cv.get("education", []):
-        label_html = (
-            f"<em>{html.escape(edu['detail_label'])}:</em>"
-            if edu.get("italic_label")
-            else f"{html.escape(edu['detail_label'])}:"
+        # Fix: render degree, dates, and detail line conditionally so simple education entries have no stray separators
+        deg_html = f" – {html.escape(edu['degree'])}" if edu.get("degree") else ""
+        dates_html = (
+            f'<span class="sep">|</span><span class="dates">{html.escape(edu["dates"])}</span>'
+            if edu.get("dates")
+            else ""
         )
+        detail_html = ""
+        if edu.get("detail_text"):
+            if edu.get("detail_label"):
+                label_html = (
+                    f"<em>{html.escape(edu['detail_label'])}:</em> "
+                    if edu.get("italic_label")
+                    else f"{html.escape(edu['detail_label'])}: "
+                )
+            else:
+                label_html = ""
+            detail_html = f'<div class="edu-detail">{label_html}{html.escape(edu["detail_text"])}</div>'
         edu_blocks.append(
             f"""
             <div class="edu-item">
                 <div>
-                    <strong>{html.escape(edu['institution'])}</strong> – {html.escape(edu['degree'])}
-                    <span class="sep">|</span>
-                    <span class="dates">{html.escape(edu['dates'])}</span>
+                    <strong>{html.escape(edu['institution'])}</strong>{deg_html}
+                    {dates_html}
                 </div>
-                <div class="edu-detail">{label_html} {html.escape(edu['detail_text'])}</div>
+                {detail_html}
             </div>
             """
         )
@@ -528,30 +540,40 @@ def export_docx_bytes(cv: Dict[str, Any]) -> bytes:
         r1.font.size = Pt(9)
         r1.font.color.rgb = dark
 
-        r2 = pe.add_run(f" – {edu['degree']} | ")
-        r2.font.name = "Verdana"
-        r2.font.size = Pt(9)
-        r2.font.color.rgb = dark
+        if edu.get("degree"):
+            r2 = pe.add_run(f" – {edu['degree']}")
+            r2.font.name = "Verdana"
+            r2.font.size = Pt(9)
+            r2.font.color.rgb = dark
 
-        r3 = pe.add_run(edu["dates"])
-        r3.italic = True
-        r3.font.name = "Verdana"
-        r3.font.size = Pt(9)
-        r3.font.color.rgb = dark
+        if edu.get("dates"):
+            r_sep = pe.add_run(" | ")
+            r_sep.font.name = "Verdana"
+            r_sep.font.size = Pt(9)
+            r_sep.font.color.rgb = dark
+            r3 = pe.add_run(edu["dates"])
+            r3.italic = True
+            r3.font.name = "Verdana"
+            r3.font.size = Pt(9)
+            r3.font.color.rgb = dark
 
-        pd = doc.add_paragraph()
-        pd.paragraph_format.space_before = Pt(0)
-        pd.paragraph_format.space_after = Pt(3)
-        rl = pd.add_run(f"{edu['detail_label']}: ")
-        rl.italic = bool(edu.get("italic_label"))
-        rl.font.name = "Verdana"
-        rl.font.size = Pt(8.8)
-        rl.font.color.rgb = dark
+        if edu.get("detail_text"):
+            pd = doc.add_paragraph()
+            pd.paragraph_format.space_before = Pt(0)
+            pd.paragraph_format.space_after = Pt(3)
+            if edu.get("detail_label"):
+                rl = pd.add_run(f"{edu['detail_label']}: ")
+                rl.italic = bool(edu.get("italic_label"))
+                rl.font.name = "Verdana"
+                rl.font.size = Pt(8.8)
+                rl.font.color.rgb = dark
 
-        rt = pd.add_run(edu["detail_text"])
-        rt.font.name = "Verdana"
-        rt.font.size = Pt(8.8)
-        rt.font.color.rgb = dark
+            rt = pd.add_run(edu["detail_text"])
+            rt.font.name = "Verdana"
+            rt.font.size = Pt(8.8)
+            rt.font.color.rgb = dark
+        else:
+            pe.paragraph_format.space_after = Pt(2.5)
     add_divider()
 
     # Certifications
