@@ -354,7 +354,7 @@
 
       <!-- Feature: Live Prompt treats user text as natural-language instructions (emphasize, remove, tone, or add experience) -->
       <label for="custom-prompt">Live Prompt: Your Instructions to the Customizer (optional)</label>
-      <textarea id="custom-prompt" style="min-height:86px;" placeholder="Write instructions as you would to Devin — e.g. Emphasize my communication, social psychology, BDR &amp; cold calling; remove Python/SQL focus; include that I handled 80+ daily US outbound calls; make the motivation letter shorter and warmer."></textarea>
+      <textarea id="custom-prompt" style="min-height:86px;" placeholder="Write commands as you would to Devin — e.g. Add my phone number +381 64 123 4567; remove SAAS Marina; instead of &quot;X&quot; write &quot;Y&quot;; in Trizma Neuro add: &quot;...&quot;; emphasize communication &amp; BDR; remove Python/SQL focus."></textarea>
 
       <label for="custom-placement">Where to place added experience in CV (when adding new tasks)</label>
       <select id="custom-placement">
@@ -720,9 +720,10 @@
     async function runTailor() {
       const jobText = document.getElementById("job-text").value.trim();
       const jobTitle = document.getElementById("job-title").value.trim();
+      const customPrompt = document.getElementById("custom-prompt").value.trim();
       const status = document.getElementById("status-msg");
-      if (!jobText) {
-        status.textContent = "Please paste a job role or description first.";
+      if (!jobText && !customPrompt) {
+        status.textContent = "Please paste a job role/description or enter a Live Prompt instruction first.";
         return;
       }
       const btn = document.getElementById("btn-tailor");
@@ -749,8 +750,10 @@
         currentTitle = data.analysis.detected_title;
         renderPreview(data.html);
         renderAnalysis(data.analysis);
-        // Feature: automatically run live-researched Salary Estimator alongside ATS Match
-        runSalaryEstimate(false);
+        // Feature: automatically run live-researched Salary Estimator alongside ATS Match when a JD/title is present
+        if (jobText || jobTitle) {
+          runSalaryEstimate(false);
+        }
         // Feature: populate motivation letter tab automatically when customizing CV
         if (data.letter) {
           currentLetter = data.letter;

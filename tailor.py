@@ -623,6 +623,14 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
         "add_summary_notes": [],
         "add_tech_skills": [],
         "add_core_skills": [],
+        "set_phone": "",
+        "remove_phone": False,
+        "set_email": "",
+        "set_location": "",
+        "set_headline": "",
+        "add_links": [],
+        "text_replacements": [],
+        "remove_targets": [],
         "concise": False,
         "warm": False,
         "formal": False,
@@ -710,6 +718,105 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
             flags=re.I,
         ).strip()
         seg_low = seg_clean.lower()
+
+        # Command 0a: Universal text replacements ("instead of 'X' write 'Y'", "replace 'X' with 'Y'", "change 'X' to 'Y'")
+        # Feature: lets Live Prompt execute direct text edits anywhere in the CV like chatting with Devin
+        repl_pattern = re.compile(
+            r'(?:instead\s+of\s+["“]([^"”]+)["”]\s+(?:write|use|put)\s*:?\s*["“]([^"”]+)["”])'
+            r'|(?:(?:replace|change|rename)\s+["“]([^"”]+)["”]\s+(?:with|to)\s*:?\s*["“]([^"”]+)["”])',
+            flags=re.I,
+        )
+        repl_matches = list(repl_pattern.finditer(seg_clean))
+        if repl_matches:
+            for rm in repl_matches:
+                old_t = (rm.group(1) or rm.group(3) or "").strip()
+                new_t = (rm.group(2) or rm.group(4) or "").strip()
+                if old_t and new_t:
+                    result["text_replacements"].append({"old": old_t, "new": new_t})
+            leftover = repl_pattern.sub("", seg_clean).strip(" ,.;:and")
+            if len(leftover) < 12:
+                continue
+            seg_clean = leftover
+            seg_low = seg_clean.lower()
+
+        # Command 0b: Header / Contact commands (add/change/remove phone number, email, location, headline, links)
+        if re.search(r"\b(?:remove|delete|drop|hide|omit)\s+(?:my\s+|the\s+)?(?:phone|mobile|tel(?:ephone)?)(?:\s+number)?\b", seg_low):
+            result["remove_phone"] = True
+            seg_clean = re.sub(
+                r"\b(?:please\s+)?(?:remove|delete|drop|hide|omit)\s+(?:my\s+|the\s+)?(?:phone|mobile|tel(?:ephone)?)(?:\s+number)?\b[,.;:\s]*",
+                "",
+                seg_clean,
+                flags=re.I,
+            ).strip()
+            seg_low = seg_clean.lower()
+            if not seg_clean:
+                continue
+
+        m_phone_cmd = re.search(
+            r"\b(?:add|include|put|set|update|change|insert)\s+(?:my\s+|the\s+)?(?:phone|mobile|cell|tel(?:ephone)?|contact)(?:\s+number)?(?:\s+(?:to|as|is))?\s*:?\s*[\"“']?(\+?\d[\d\s\-()\/]{5,}\d)[\"”']?",
+            seg_clean,
+            flags=re.I,
+        )
+        if not m_phone_cmd and re.search(r"\b(?:phone|mobile|tel(?:ephone)?)\s*(?:number)?\s*[:\-]", seg_low):
+            m_phone_cmd = re.search(r"(?:phone|mobile|tel(?:ephone)?)\s*(?:number)?\s*[:\-]\s*[\"“']?(\+?\d[\d\s\-()\/]{5,}\d)[\"”']?", seg_clean, flags=re.I)
+        if m_phone_cmd:
+            result["set_phone"] = re.sub(r"\s+", " ", m_phone_cmd.group(1)).strip()
+            seg_clean = seg_clean.replace(m_phone_cmd.group(0), "").strip(" ,.;:")
+            seg_low = seg_clean.lower()
+            if len(seg_clean) < 8:
+                continue
+
+        m_email_cmd = re.search(
+            r"\b(?:add|set|update|change)\s+(?:my\s+|the\s+)?email(?:\s+address)?(?:\s+to)?\s*:?\s*([\w.+-]+@[\w-]+\.[\w.-]+)",
+            seg_clean,
+            flags=re.I,
+        )
+        if m_email_cmd:
+            result["set_email"] = m_email_cmd.group(1).strip()
+            seg_clean = seg_clean.replace(m_email_cmd.group(0), "").strip(" ,.;:")
+            seg_low = seg_clean.lower()
+            if len(seg_clean) < 8:
+                continue
+
+        m_loc_cmd = re.search(
+            r"\b(?:set|update|change)\s+(?:my\s+|the\s+)?location(?:\s+to)?\s*:?\s*[\"“']?([^\"”\n.;]{2,60})[\"”']?",
+            seg_clean,
+            flags=re.I,
+        )
+        if m_loc_cmd:
+            result["set_location"] = m_loc_cmd.group(1).strip(" .,:;")
+            seg_clean = seg_clean.replace(m_loc_cmd.group(0), "").strip(" ,.;:")
+            seg_low = seg_clean.lower()
+            if len(seg_clean) < 8:
+                continue
+
+        m_hl_cmd = re.search(
+            r"\b(?:set|update|change)\s+(?:my\s+|the\s+)?headline(?:\s+to)?\s*:?\s*[\"“']?([^\"”\n.;]{3,90})[\"”']?",
+            seg_clean,
+            flags=re.I,
+        )
+        if m_hl_cmd:
+            result["set_headline"] = m_hl_cmd.group(1).strip(" .,:;")
+            seg_clean = seg_clean.replace(m_hl_cmd.group(0), "").strip(" ,.;:")
+            seg_low = seg_clean.lower()
+            if len(seg_clean) < 8:
+                continue
+
+        m_link_cmd = re.search(
+            r"\b(?:add|include)\s+(?:my\s+|a\s+)?(?:([A-Za-z0-9 ]{2,20})\s+)?(?:link|url|profile)?\s*:?\s*(https?://\S+)",
+            seg_clean,
+            flags=re.I,
+        )
+        if m_link_cmd:
+            url_val = m_link_cmd.group(2).rstrip(".,;)")
+            lbl = (m_link_cmd.group(1) or "").strip()
+            if not lbl:
+                lbl = "GitHub" if "github" in url_val.lower() else ("Portfolio" if "portfolio" in seg_low else "Website")
+            result["add_links"].append({"label": lbl.title(), "url": url_val})
+            seg_clean = seg_clean.replace(m_link_cmd.group(0), "").strip(" ,.;:")
+            seg_low = seg_clean.lower()
+            if len(seg_clean) < 8:
+                continue
 
         # Command A: Add a brand-new Experience section
         if re.search(r"\badd\s+(?:a\s+)?new\s+(?:independent\s+)?(?:experience\s+)?section\b|\bmake\s+it\s+my\s+latest\s+experience\b", seg_low):
@@ -890,6 +997,18 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
         )
         if m_excl:
             excl_target = re.split(r"\b(?:and\s+(?:emphasize|highlight|focus|include|add|make)|instead)\b", m_excl.group(1), flags=re.I)[0]
+            # Keep raw target phrases (e.g. "Milepost Recruiting", "SAAS Marina", "German") for universal section removal
+            for part in re.split(r",|\band\b", excl_target, flags=re.I):
+                cleaned_target = re.sub(
+                    r"^(?:please\s+)?(?:remove|drop|hide|omit|delete|exclude)\s+",
+                    "",
+                    part.strip(" .,:;\"'"),
+                    flags=re.I,
+                ).strip()
+                cleaned_target = re.sub(r"^(?:the|my|from\s+my\s+cv|from\s+cv|section)\s+", "", cleaned_target, flags=re.I).strip()
+                cleaned_target = re.sub(r"\s+(?:from\s+(?:my\s+)?cv|section)$", "", cleaned_target, flags=re.I).strip()
+                if len(cleaned_target) >= 2 and cleaned_target.lower() not in result["remove_targets"]:
+                    result["remove_targets"].append(cleaned_target.lower())
             result["exclude_terms"].extend(_split_terms(excl_target))
 
         # 5. Detect emphasize / focus / highlight / point out directives
@@ -1122,6 +1241,7 @@ def tailor_cv(
         "name": base_cv["name"],
         "headline": _build_tailored_headline(profile["detected_title"], profile["focus_areas"], role_track),
         "email": base_cv["email"],
+        "phone": base_cv.get("phone", ""),
         "location": base_cv["location"],
         "links": copy.deepcopy(base_cv["links"]),
         "summary_text": _build_tailored_summary(base_cv, profile, custom_items),
@@ -1264,7 +1384,29 @@ def tailor_cv(
         for _, _, cat_name, items in scored_cats
     ]
 
-    # 6. Apply Live Prompt structural commands (new sections, company-specific bullets, technical/core skills) + emphasis/exclusions
+    # 6. Apply Live Prompt header/contact edits, text replacements, structural commands, and universal removals
+    if lp["set_phone"]:
+        tailored["phone"] = lp["set_phone"]
+        changes_summary.append(f"Added phone number to CV header: {lp['set_phone']}.")
+    if lp["remove_phone"]:
+        tailored["phone"] = ""
+        changes_summary.append("Removed phone number from CV header.")
+    if lp["set_email"]:
+        tailored["email"] = lp["set_email"]
+        changes_summary.append(f"Updated email to: {lp['set_email']}.")
+    if lp["set_location"]:
+        tailored["location"] = lp["set_location"]
+        changes_summary.append(f"Updated location to: {lp['set_location']}.")
+    if lp["set_headline"]:
+        tailored["headline"] = lp["set_headline"]
+        changes_summary.append(f"Updated headline to: {lp['set_headline']}.")
+    if lp["add_links"]:
+        existing_urls = {l["url"].lower() for l in tailored["links"]}
+        for lnk in lp["add_links"]:
+            if lnk["url"].lower() not in existing_urls:
+                tailored["links"].append(lnk)
+                changes_summary.append(f"Added header link: {lnk['label']}.")
+
     if lp["new_sections"]:
         for sec in reversed(lp["new_sections"]):
             existing_idx = next(
@@ -1381,6 +1523,94 @@ def tailor_cv(
                 exp["bullets"] = kept
 
         changes_summary.append(f"Applied Live Prompt exclusions/de-emphasis for: {', '.join(exclude_terms[:6])}.")
+
+    # Universal remove_targets across ALL CV sections (Experience companies, Education, Certifications, Languages, Projects, Skills, Links, Header)
+    if lp["remove_targets"]:
+        rm_applied: List[str] = []
+        for target in lp["remove_targets"]:
+            if target in {"phone", "phone number", "mobile", "telephone"}:
+                tailored["phone"] = ""
+                rm_applied.append("phone")
+                continue
+            if target == "location":
+                tailored["location"] = ""
+                rm_applied.append("location")
+                continue
+            before_lnk = len(tailored["links"])
+            tailored["links"] = [l for l in tailored["links"] if target not in l["label"].lower() and target not in l["url"].lower()]
+            if len(tailored["links"]) < before_lnk:
+                rm_applied.append(target)
+            if len(tailored["experience"]) > 1:
+                kept_exp = [
+                    e for e in tailored["experience"]
+                    if target not in e["company"].lower() and target not in e["role"].lower()
+                ]
+                if 1 <= len(kept_exp) < len(tailored["experience"]):
+                    tailored["experience"] = kept_exp
+                    rm_applied.append(target)
+            before_edu = len(tailored["education"])
+            tailored["education"] = [
+                ed for ed in tailored["education"]
+                if target not in f"{ed['institution']} {ed.get('degree', '')} {ed.get('detail_text', '')}".lower()
+            ]
+            if len(tailored["education"]) < before_edu:
+                rm_applied.append(target)
+            before_cert = len(tailored["certifications"])
+            tailored["certifications"] = [
+                c for c in tailored["certifications"] if target not in c["title"].lower()
+            ]
+            if len(tailored["certifications"]) < before_cert:
+                rm_applied.append(target)
+            before_lang = len(tailored["languages"])
+            tailored["languages"] = [lg for lg in tailored["languages"] if target not in lg.lower()]
+            if len(tailored["languages"]) < before_lang:
+                rm_applied.append(target)
+            new_tech = []
+            for cat in tailored["technical_skills"]:
+                kept_items = [it for it in cat["items"] if target not in it.lower()]
+                if len(kept_items) < len(cat["items"]):
+                    rm_applied.append(target)
+                if kept_items:
+                    new_tech.append({"category": cat["category"], "items": kept_items})
+            tailored["technical_skills"] = new_tech
+        if rm_applied:
+            dedup_rm = list(dict.fromkeys(rm_applied))
+            changes_summary.append(f"Removed requested item(s) from CV: {', '.join(dedup_rm[:6])}.")
+
+    # Universal text_replacements across all CV text fields
+    if lp["text_replacements"]:
+        def _apply_repls(s: str) -> str:
+            for r in lp["text_replacements"]:
+                s = re.sub(re.escape(r["old"]), r["new"], s, flags=re.I)
+            return s
+
+        tailored["headline"] = _apply_repls(tailored["headline"])
+        tailored["location"] = _apply_repls(tailored["location"])
+        tailored["summary_text"] = _apply_repls(tailored["summary_text"])
+        tailored["core_skills"] = [_apply_repls(x) for x in tailored["core_skills"]]
+        for exp in tailored["experience"]:
+            exp["company"] = _apply_repls(exp["company"])
+            exp["role"] = _apply_repls(exp["role"])
+            exp["dates"] = _apply_repls(exp["dates"])
+            if exp.get("subtitle"):
+                exp["subtitle"] = _apply_repls(exp["subtitle"])
+            exp["bullets"] = [_apply_repls(b) for b in exp["bullets"]]
+        for proj in tailored["projects"]:
+            proj["client"] = _apply_repls(proj["client"])
+            proj["text"] = _apply_repls(proj["text"])
+        for ed in tailored["education"]:
+            ed["institution"] = _apply_repls(ed["institution"])
+            ed["degree"] = _apply_repls(ed.get("degree", ""))
+            ed["dates"] = _apply_repls(ed.get("dates", ""))
+            ed["detail_text"] = _apply_repls(ed.get("detail_text", ""))
+        for cert in tailored["certifications"]:
+            cert["title"] = _apply_repls(cert["title"])
+        for cat in tailored["technical_skills"]:
+            cat["items"] = [_apply_repls(it) for it in cat["items"]]
+        tailored["languages"] = [_apply_repls(lg) for lg in tailored["languages"]]
+        changes_summary.append(
+            f"Applied {len(lp['text_replacements'])} direct text replacement(s) across the CV."
+        )
 
     if custom_items:
         placement = (custom_placement or "auto").strip().lower()

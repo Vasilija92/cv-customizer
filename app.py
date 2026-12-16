@@ -99,8 +99,14 @@ def api_tailor():
     api_key = (payload.get("api_key") or "").strip()
     provider = (payload.get("provider") or "openai").strip().lower()
 
+    if not job_text and not custom_prompt:
+        return jsonify({"error": "Please paste a job role/description or enter a Live Prompt instruction."}), 400
+    # Fix: allow running Live Prompt commands directly on the active/uploaded CV even without re-pasting a JD
     if not job_text:
-        return jsonify({"error": "Please paste a job role or job description."}), 400
+        inferred_role = (active_base.get("headline") or "Data Analyst").split("|")[0].strip()
+        job_text = job_title or inferred_role
+        if not job_title:
+            job_title = inferred_role
 
     result = tailor_cv(
         base_cv=active_base,
@@ -146,8 +152,14 @@ def api_motivation_letter():
     api_key = (payload.get("api_key") or "").strip()
     provider = (payload.get("provider") or "openai").strip().lower()
 
+    if not job_text and not custom_prompt:
+        return jsonify({"error": "Please paste a job role/description or enter a Live Prompt instruction."}), 400
+    # Fix: allow running Live Prompt commands directly on the active/uploaded CV even without re-pasting a JD
     if not job_text:
-        return jsonify({"error": "Please paste a job role or job description."}), 400
+        inferred_role = (active_base.get("headline") or "Data Analyst").split("|")[0].strip()
+        job_text = job_title or inferred_role
+        if not job_title:
+            job_title = inferred_role
 
     result = tailor_cv(
         base_cv=active_base,

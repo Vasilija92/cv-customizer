@@ -143,6 +143,10 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
 
     languages_str = " | ".join(html.escape(lang) for lang in cv.get("languages", []))
 
+    # Feature: include optional phone number in CV header contact line when present
+    contact_parts = [p for p in [cv.get("email", ""), cv.get("phone", ""), cv.get("location", "")] if p]
+    contact_html = " &nbsp;|&nbsp; ".join(html.escape(p) for p in contact_parts)
+
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -258,7 +262,7 @@ def render_cv_html(cv: Dict[str, Any], role_name: str = "") -> str:
   <div class="header">
     <div class="name">{html.escape(cv['name'])}</div>
     <div class="headline">{html.escape(cv['headline'])}</div>
-    <div class="contact">{html.escape(cv['email'])} &nbsp;|&nbsp; {html.escape(cv['location'])}</div>
+    <div class="contact">{contact_html}</div>
     <div class="links">{links_html}</div>
   </div>
 
@@ -418,7 +422,8 @@ def export_docx_bytes(cv: Dict[str, Any]) -> bytes:
     p_contact = doc.add_paragraph()
     p_contact.paragraph_format.space_before = Pt(0)
     p_contact.paragraph_format.space_after = Pt(2)
-    r = p_contact.add_run(f"{cv['email']}  |  {cv['location']}")
+    contact_line = "  |  ".join(p for p in [cv.get("email", ""), cv.get("phone", ""), cv.get("location", "")] if p)
+    r = p_contact.add_run(contact_line)
     r.font.name = "Verdana"
     r.font.size = Pt(9)
     r.font.color.rgb = dark

@@ -75,6 +75,7 @@ def _normalize_cv_dict(data: Dict[str, Any], fallback: Dict[str, Any]) -> Dict[s
         "name": str(data.get("name") or fallback.get("name", "Candidate")).strip(),
         "headline": str(data.get("headline") or fallback.get("headline", "")).strip(),
         "email": str(data.get("email") or fallback.get("email", "")).strip(),
+        "phone": str(data.get("phone") or fallback.get("phone", "")).strip(),
         "location": str(data.get("location") or fallback.get("location", "")).strip(),
         "links": copy.deepcopy(data.get("links") if isinstance(data.get("links"), list) else fallback.get("links", [])),
         "summary": summary_obj,
@@ -240,12 +241,17 @@ def _parse_lines_to_cv(lines: List[str], fallback: Dict[str, Any]) -> Dict[str, 
     name = header_lines[0] if header_lines else fallback.get("name", "Candidate")
     headline = ""
     email = ""
+    phone = ""
     location = ""
     for hl in header_lines[1:]:
         m_email = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", hl)
         if m_email:
             email = m_email.group(0)
             rem = hl.replace(email, "").strip(" |•·-,")
+            m_phone = re.search(r"(\+?\d[\d\s\-()]{6,}\d)", rem)
+            if m_phone:
+                phone = m_phone.group(1).strip()
+                rem = rem.replace(m_phone.group(0), "").strip(" |•·-,")
             if rem and "linkedin" not in rem.lower():
                 location = rem
         elif "linkedin" in hl.lower() or "recommendations" in hl.lower():
@@ -371,6 +377,7 @@ def _parse_lines_to_cv(lines: List[str], fallback: Dict[str, Any]) -> Dict[str, 
         "name": name,
         "headline": headline or fallback.get("headline", ""),
         "email": email or fallback.get("email", ""),
+        "phone": phone or fallback.get("phone", ""),
         "location": location or fallback.get("location", ""),
         "linkedin_label": fallback.get("linkedin_label", "LinkedIn"),
         "linkedin_url": fallback.get("linkedin_url", ""),
