@@ -1488,19 +1488,86 @@ def tailor_cv(
         changes_summary.append("Added requested note to Professional Summary.")
 
     if lp["add_tech_skills"]:
+        # Fix: exact/word-boundary duplicate check so short skills like "R" never block "Databricks", "Spark", "Airflow", etc.
         existing_tech_low = {
-            itm.lower() for cat in tailored["technical_skills"] for itm in cat["items"]
+            itm.lower().strip() for cat in tailored["technical_skills"] for itm in cat["items"]
         }
+
+        def _is_duplicate_tech(sk_low: str) -> bool:
+            if sk_low in existing_tech_low:
+                return True
+            for ex in existing_tech_low:
+                if re.search(rf"(?<![a-z0-9]){re.escape(sk_low)}(?![a-z0-9])", ex):
+                    return True
+                if len(ex) >= 3 and re.search(rf"(?<![a-z0-9]){re.escape(ex)}(?![a-z0-9])", sk_low):
+                    return True
+            return False
+
+        def _route_tech_category(sk: str) -> str:
+            low = sk.lower()
+            if any(k in low for k in (
+                "snowflake", "databricks", "bigquery", "redshift", "spark", "pyspark", "airflow", "dbt",
+                "kafka", "hadoop", "azure", "aws", "gcp", "postgres", "mysql", "mongodb", "oracle",
+                "teradata", "docker", "kubernetes", "git", "github", "gitlab", "fabric", "synapse",
+                "clickhouse", "duckdb", "etl", "elt", "fivetran", "airbyte", "mlflow", "delta lake",
+            )):
+                return "Data & Cloud Platforms"
+            if any(k in low for k in (
+                "python", "sql", "scala", "java", "javascript", "typescript", "bash", "vba", "matlab",
+                "sas", "stata", "julia", "pandas", "numpy", "scikit", "pytorch", "tensorflow", "langchain",
+            )):
+                return "Programming"
+            if any(k in low for k in (
+                "power bi", "tableau", "looker", "qlik", "superset", "metabase", "excel", "dax",
+                "power query", "grafana", "matplotlib", "seaborn", "plotly", "ga4", "google analytics",
+                "data studio", "powerpoint",
+            )):
+                return "BI & Visualization"
+            if any(k in low for k in (
+                "gohighlevel", "ghl", "hubspot", "salesforce", "pipedrive", "zoho", "bullhorn",
+                "greenhouse", "lever", "workday", "recruiter", "apollo", "outreach", "salesloft",
+                "zendesk", "jira", "asana", "trello", "notion", "monday", "crm", "ats",
+            )):
+                return "CRM & Recruiting Tools"
+            if any(k in low for k in (
+                "testing", "regression", "forecast", "cluster", "nlp", "llm", "machine learning",
+                "deep learning", "statistic", "model", "segment", "churn", "pricing", "scraping",
+                "prompt", "rag", "fine-tuning", "eda", "kpi", "governance",
+            )):
+                return "Techniques"
+            return "Data & Cloud Platforms"
+
         added_skills: List[str] = []
         for sk in lp["add_tech_skills"]:
-            if not any(sk.lower() in ex or ex in sk.lower() for ex in existing_tech_low):
-                added_skills.append(sk)
-        if added_skills:
-            crm_cat = next((c for c in tailored["technical_skills"] if "crm" in c["category"].lower() or "tools" in c["category"].lower()), None)
-            if crm_cat is not None:
-                crm_cat["items"].extend(added_skills)
+            sk_clean = sk.strip()
+            if not sk_clean or _is_duplicate_tech(sk_clean.lower()):
+                continue
+            target_cat_name = _route_tech_category(sk_clean)
+            cat_obj = next(
+                (c for c in tailored["technical_skills"] if c["category"].lower() == target_cat_name.lower()),
+                None,
+            )
+            if cat_obj is None:
+                # Try partial category match for existing CV templates (e.g. "Databases & Tools")
+                if target_cat_name == "Data & Cloud Platforms":
+                    cat_obj = next(
+                        (c for c in tailored["technical_skills"] if any(w in c["category"].lower() for w in ("database", "cloud", "platform", "warehouse", "data"))),
+                        None,
+                    )
+                elif target_cat_name == "CRM & Recruiting Tools":
+                    cat_obj = next(
+                        (c for c in tailored["technical_skills"] if "crm" in c["category"].lower() or "recruit" in c["category"].lower()),
+                        None,
+                    )
+            if cat_obj is not None:
+                cat_obj["items"].append(sk_clean)
             else:
-                tailored["technical_skills"].append({"category": "CRM & Recruiting Tools", "items": added_skills})
+                # Insert new Data & Cloud Platforms right after BI & Visualization (index 2) when present
+                insert_idx = min(2, len(tailored["technical_skills"])) if target_cat_name == "Data & Cloud Platforms" else len(tailored["technical_skills"])
+                tailored["technical_skills"].insert(insert_idx, {"category": target_cat_name, "items": [sk_clean]})
+            existing_tech_low.add(sk_clean.lower())
+            added_skills.append(sk_clean)
+        if added_skills:
             changes_summary.append(f"Added to Technical Skills: {', '.join(added_skills)}.")
 
     if lp["add_core_skills"]:
