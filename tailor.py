@@ -753,12 +753,16 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
                 continue
 
         m_phone_cmd = re.search(
-            r"\b(?:add|include|put|set|update|change|insert)\s+(?:my\s+|the\s+)?(?:phone|mobile|cell|tel(?:ephone)?|contact)(?:\s+number)?(?:\s+(?:to|as|is))?\s*:?\s*[\"“']?(\+?\d[\d\s\-()\/]{5,}\d)[\"”']?",
+            r"\b(?:add|include|put|set|update|change|insert)\s+(?:my\s+|the\s+)?(?:phone|mobile|cell|tel(?:ephone)?|contact)(?:\s+number)?[^:\n\d+]{0,45}[:\-]?\s*[\"“']?(\+?\d[\d\s\-()\/]{5,}\d)[\"”']?",
             seg_clean,
             flags=re.I,
         )
-        if not m_phone_cmd and re.search(r"\b(?:phone|mobile|tel(?:ephone)?)\s*(?:number)?\s*[:\-]", seg_low):
-            m_phone_cmd = re.search(r"(?:phone|mobile|tel(?:ephone)?)\s*(?:number)?\s*[:\-]\s*[\"“']?(\+?\d[\d\s\-()\/]{5,}\d)[\"”']?", seg_clean, flags=re.I)
+        if not m_phone_cmd and not re.search(r"\b(?:remove|delete|drop|hide|omit)\b", seg_low):
+            m_phone_cmd = re.search(
+                r"\b(?:phone|mobile|tel(?:ephone)?)\s*(?:number)?[^:\n\d+]{0,40}[:\-]\s*[\"“']?(\+?\d[\d\s\-()\/]{5,}\d)[\"”']?",
+                seg_clean,
+                flags=re.I,
+            )
         if m_phone_cmd:
             result["set_phone"] = re.sub(r"\s+", " ", m_phone_cmd.group(1)).strip()
             seg_clean = seg_clean.replace(m_phone_cmd.group(0), "").strip(" ,.;:")
@@ -857,6 +861,13 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
         quoted_matches = [next(g for g in m.groups() if g is not None).strip() for m in quote_pattern.finditer(seg_clean)]
         if quoted_matches:
             instruction_part = quote_pattern.sub("", seg_clean).strip()
+            # Fix: if instruction outside quotes is remove/delete/drop/hide, route quoted text to remove_targets instead of adding it
+            if re.search(r"\b(?:remove|delete|drop|hide|omit|erase|clear)\b", instruction_part, flags=re.I):
+                for q_block in quoted_matches:
+                    q_clean = re.sub(r"\s+", " ", q_block).strip(" .,:;\"'").lower()
+                    if q_clean and q_clean not in result["remove_targets"]:
+                        result["remove_targets"].append(q_clean)
+                continue
             target_section = _extract_target_section(instruction_part)
             if target_section == "education":
                 for q_block in quoted_matches:
@@ -1524,50 +1535,81 @@ def tailor_cv(
 
         changes_summary.append(f"Applied Live Prompt exclusions/de-emphasis for: {', '.join(exclude_terms[:6])}.")
 
-    # Universal remove_targets across ALL CV sections (Experience companies, Education, Certifications, Languages, Projects, Skills, Links, Header)
+    # Universal remove_targets across ALL CV sections (Header, Links, Summary, Core Skills, Experience companies & bullets, Projects, Education, Certifications, Technical Skills, Languages)
     if lp["remove_targets"]:
+        def _norm_rm(s: str) -> str:
+            return re.sub(r"\s+", " ", _strip_bold(s or "")).strip(" .,:;").lower()
+
         rm_applied: List[str] = []
         for target in lp["remove_targets"]:
-            if target in {"phone", "phone number", "mobile", "telephone"}:
+            t_norm = _norm_rm(target)
+            if not t_norm:
+                continue
+            if t_norm in {"phone", "phone number", "mobile", "telephone"} or (
+                tailored.get("phone") and _norm_rm(tailored["phone"]) in t_norm
+            ):
                 tailored["phone"] = ""
                 rm_applied.append("phone")
-                continue
-            if target == "location":
+            if t_norm == "location":
                 tailored["location"] = ""
                 rm_applied.append("location")
                 continue
             before_lnk = len(tailored["links"])
-            tailored["links"] = [l for l in tailored["links"] if target not in l["label"].lower() and target not in l["url"].lower()]
+            tailored["links"] = [l for l in tailored["links"] if t_norm not in l["label"].lower() and t_norm not in l["url"].lower()]
             if len(tailored["links"]) < before_lnk:
                 rm_applied.append(target)
+            # Strip matching text/sentence from Professional Summary
+            if t_norm in _norm_rm(tailored["summary_text"]):
+                tailored["summary_text"] = re.sub(re.escape(target) + r"\.?", "", tailored["summary_text"], flags=re.I)
+                tailored["summary_text"] = re.sub(r"\s+", " ", tailored["summary_text"]).strip()
+                rm_applied.append(target)
+            # Remove matching Core Skills items
+            before_cs = len(tailored["core_skills"])
+            tailored["core_skills"] = [s for s in tailored["core_skills"] if t_norm not in _norm_rm(s)]
+            if len(tailored["core_skills"]) < before_cs:
+                rm_applied.append(target)
+            # Remove matching Experience company/role (keep at least 1 role) OR matching individual bullets inside every role
             if len(tailored["experience"]) > 1:
                 kept_exp = [
                     e for e in tailored["experience"]
-                    if target not in e["company"].lower() and target not in e["role"].lower()
+                    if t_norm not in e["company"].lower() and t_norm not in e["role"].lower()
                 ]
                 if 1 <= len(kept_exp) < len(tailored["experience"]):
                     tailored["experience"] = kept_exp
                     rm_applied.append(target)
+            for exp in tailored["experience"]:
+                before_b = len(exp["bullets"])
+                exp["bullets"] = [b for b in exp["bullets"] if t_norm not in _norm_rm(b)]
+                if len(exp["bullets"]) < before_b:
+                    rm_applied.append(target)
+            # Remove matching Projects items
+            before_pr = len(tailored["projects"])
+            tailored["projects"] = [
+                p for p in tailored["projects"]
+                if t_norm not in _norm_rm(f"{p['client']} {p['text']}")
+            ]
+            if len(tailored["projects"]) < before_pr:
+                rm_applied.append(target)
             before_edu = len(tailored["education"])
             tailored["education"] = [
                 ed for ed in tailored["education"]
-                if target not in f"{ed['institution']} {ed.get('degree', '')} {ed.get('detail_text', '')}".lower()
+                if t_norm not in _norm_rm(f"{ed['institution']} {ed.get('degree', '')} {ed.get('detail_text', '')}")
             ]
             if len(tailored["education"]) < before_edu:
                 rm_applied.append(target)
             before_cert = len(tailored["certifications"])
             tailored["certifications"] = [
-                c for c in tailored["certifications"] if target not in c["title"].lower()
+                c for c in tailored["certifications"] if t_norm not in _norm_rm(c["title"])
             ]
             if len(tailored["certifications"]) < before_cert:
                 rm_applied.append(target)
             before_lang = len(tailored["languages"])
-            tailored["languages"] = [lg for lg in tailored["languages"] if target not in lg.lower()]
+            tailored["languages"] = [lg for lg in tailored["languages"] if t_norm not in _norm_rm(lg)]
             if len(tailored["languages"]) < before_lang:
                 rm_applied.append(target)
             new_tech = []
             for cat in tailored["technical_skills"]:
-                kept_items = [it for it in cat["items"] if target not in it.lower()]
+                kept_items = [it for it in cat["items"] if t_norm not in _norm_rm(it)]
                 if len(kept_items) < len(cat["items"]):
                     rm_applied.append(target)
                 if kept_items:
