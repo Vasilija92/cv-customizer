@@ -966,6 +966,13 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
                 result["company_bullets"].append({"company": target_company, "bullet": cleaned_rest})
                 continue
 
+        # Fix: join line breaks that immediately follow a command verb (e.g. "Remove \nSAAS Marina...")
+        seg_clean = re.sub(
+            r"\b(remove|delete|drop|hide|omit|erase|exclude|add|include|put|replace|change)\s*[:\-]?\s*\n+\s*",
+            r"\1 ",
+            seg_clean,
+            flags=re.I,
+        )
         # Otherwise split into normal instruction clauses
         for line in seg_clean.splitlines():
             line = re.sub(r"^[\-\*•\d\.\)\s]+", "", line.strip()).strip()
@@ -1008,18 +1015,38 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
         )
         if m_excl:
             excl_target = re.split(r"\b(?:and\s+(?:emphasize|highlight|focus|include|add|make)|instead)\b", m_excl.group(1), flags=re.I)[0]
-            # Keep raw target phrases (e.g. "Milepost Recruiting", "SAAS Marina", "German") for universal section removal
-            for part in re.split(r",|\band\b", excl_target, flags=re.I):
-                cleaned_target = re.sub(
-                    r"^(?:please\s+)?(?:remove|drop|hide|omit|delete|exclude)\s+",
-                    "",
-                    part.strip(" .,:;\"'"),
-                    flags=re.I,
-                ).strip()
-                cleaned_target = re.sub(r"^(?:the|my|from\s+my\s+cv|from\s+cv|section)\s+", "", cleaned_target, flags=re.I).strip()
-                cleaned_target = re.sub(r"\s+(?:from\s+(?:my\s+)?cv|section)$", "", cleaned_target, flags=re.I).strip()
-                if len(cleaned_target) >= 2 and cleaned_target.lower() not in result["remove_targets"]:
-                    result["remove_targets"].append(cleaned_target.lower())
+            # Keep raw target phrases (e.g. "Milepost Recruiting", "SAAS Marina (Moscow, Russia)", "German") for universal section removal
+            # Fix: do not split on commas inside parentheses like "(Belgrade, Serbia)" or "(Moscow, Russia)"
+            parts_outer: List[str] = []
+            buf: List[str] = []
+            depth = 0
+            for ch in excl_target:
+                if ch == "(":
+                    depth += 1
+                    buf.append(ch)
+                elif ch == ")" and depth > 0:
+                    depth -= 1
+                    buf.append(ch)
+                elif ch == "," and depth == 0:
+                    parts_outer.append("".join(buf))
+                    buf = []
+                else:
+                    buf.append(ch)
+            if buf:
+                parts_outer.append("".join(buf))
+
+            for raw_p in parts_outer:
+                for part in re.split(r"\band\b", raw_p, flags=re.I):
+                    cleaned_target = re.sub(
+                        r"^(?:please\s+)?(?:remove|drop|hide|omit|delete|exclude)\s+",
+                        "",
+                        part.strip(" .,:;\"'"),
+                        flags=re.I,
+                    ).strip()
+                    cleaned_target = re.sub(r"^(?:the|my|from\s+my\s+cv|from\s+cv|section)\s+", "", cleaned_target, flags=re.I).strip()
+                    cleaned_target = re.sub(r"\s+(?:from\s+(?:my\s+)?cv|section)$", "", cleaned_target, flags=re.I).strip()
+                    if len(cleaned_target) >= 2 and cleaned_target.lower() not in result["remove_targets"]:
+                        result["remove_targets"].append(cleaned_target.lower())
             result["exclude_terms"].extend(_split_terms(excl_target))
 
         # 5. Detect emphasize / focus / highlight / point out directives
@@ -1605,7 +1632,20 @@ def tailor_cv(
     # Universal remove_targets across ALL CV sections (Header, Links, Summary, Core Skills, Experience companies & bullets, Projects, Education, Certifications, Technical Skills, Languages)
     if lp["remove_targets"]:
         def _norm_rm(s: str) -> str:
-            return re.sub(r"\s+", " ", _strip_bold(s or "")).strip(" .,:;").lower()
+            txt = _strip_bold(s or "")
+            txt = re.sub(r"[\|\–\—\-]+", " ", txt)
+            return re.sub(r"\s+", " ", txt).strip(" .,:;").lower()
+
+        def _matches_rm(t_norm: str, candidate: str) -> bool:
+            c_norm = _norm_rm(candidate)
+            if not t_norm or not c_norm:
+                return False
+            if t_norm in c_norm:
+                return True
+            t_no_dates = re.sub(r"\b(?:19|20)\d{2}\s+(?:(?:19|20)\d{2}|present)\b", "", t_norm).strip()
+            if len(t_no_dates) >= 4 and t_no_dates in c_norm:
+                return True
+            return False
 
         rm_applied: List[str] = []
         for target in lp["remove_targets"]:
@@ -1639,28 +1679,28 @@ def tailor_cv(
             if len(tailored["experience"]) > 1:
                 kept_exp = [
                     e for e in tailored["experience"]
-                    if t_norm not in e["company"].lower() and t_norm not in e["role"].lower()
+                    if not _matches_rm(t_norm, f"{e['company']} {e['role']} {e.get('dates', '')}")
                 ]
                 if 1 <= len(kept_exp) < len(tailored["experience"]):
                     tailored["experience"] = kept_exp
                     rm_applied.append(target)
             for exp in tailored["experience"]:
                 before_b = len(exp["bullets"])
-                exp["bullets"] = [b for b in exp["bullets"] if t_norm not in _norm_rm(b)]
+                exp["bullets"] = [b for b in exp["bullets"] if not _matches_rm(t_norm, b)]
                 if len(exp["bullets"]) < before_b:
                     rm_applied.append(target)
             # Remove matching Projects items
             before_pr = len(tailored["projects"])
             tailored["projects"] = [
                 p for p in tailored["projects"]
-                if t_norm not in _norm_rm(f"{p['client']} {p['text']}")
+                if not _matches_rm(t_norm, f"{p['client']} {p['text']}")
             ]
             if len(tailored["projects"]) < before_pr:
                 rm_applied.append(target)
             before_edu = len(tailored["education"])
             tailored["education"] = [
                 ed for ed in tailored["education"]
-                if t_norm not in _norm_rm(f"{ed['institution']} {ed.get('degree', '')} {ed.get('detail_text', '')}")
+                if not _matches_rm(t_norm, f"{ed['institution']} {ed.get('degree', '')} {ed.get('dates', '')} {ed.get('detail_text', '')}")
             ]
             if len(tailored["education"]) < before_edu:
                 rm_applied.append(target)
