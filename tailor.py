@@ -771,19 +771,25 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
                 continue
 
         m_email_cmd = re.search(
-            r"\b(?:add|set|update|change)\s+(?:my\s+|the\s+)?email(?:\s+address)?(?:\s+to)?\s*:?\s*([\w.+-]+@[\w-]+\.[\w.-]+)",
+            r"\b(?:add|set|update|change|replace|use)\s+(?:my\s+|the\s+)?email(?:\s+address)?(?:\s+from\s+[\w.+-]+@[\w-]+\.[\w.-]+)?(?:\s+(?:to|with|as|is))?\s*:?\s*[\"“']?([\w.+-]+@[\w-]+\.[\w.-]+)[\"”']?",
             seg_clean,
             flags=re.I,
         )
+        if not m_email_cmd and not re.search(r"\b(?:remove|delete|drop|hide|omit)\b", seg_low):
+            m_email_cmd = re.search(
+                r"\bemail(?:\s+address)?\s*[:\-]\s*[\"“']?([\w.+-]+@[\w-]+\.[\w.-]+)[\"”']?",
+                seg_clean,
+                flags=re.I,
+            )
         if m_email_cmd:
-            result["set_email"] = m_email_cmd.group(1).strip()
+            result["set_email"] = m_email_cmd.group(1).strip().rstrip(".,;:)\"'")
             seg_clean = seg_clean.replace(m_email_cmd.group(0), "").strip(" ,.;:")
             seg_low = seg_clean.lower()
             if len(seg_clean) < 8:
                 continue
 
         m_loc_cmd = re.search(
-            r"\b(?:set|update|change)\s+(?:my\s+|the\s+)?location(?:\s+to)?\s*:?\s*[\"“']?([^\"”\n.;]{2,60})[\"”']?",
+            r"\b(?:set|update|change|replace)\s+(?:my\s+|the\s+)?location(?:\s+(?:to|with))?\s*:?\s*[\"“']?([^\"”\n.;]{2,60})[\"”']?",
             seg_clean,
             flags=re.I,
         )
@@ -795,7 +801,7 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
                 continue
 
         m_hl_cmd = re.search(
-            r"\b(?:set|update|change)\s+(?:my\s+|the\s+)?headline(?:\s+to)?\s*:?\s*[\"“']?([^\"”\n.;]{3,90})[\"”']?",
+            r"\b(?:set|update|change|replace)\s+(?:my\s+|the\s+)?headline(?:\s+(?:to|with))?\s*:?\s*[\"“']?([^\"”\n.;]{3,90})[\"”']?",
             seg_clean,
             flags=re.I,
         )
@@ -829,30 +835,42 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
                 result["new_sections"].append(sec)
                 continue
 
-        # Command B: Add skill(s) to Technical Skills or Core Skills
+        # Command B: Add skill(s) to Technical Skills or Core Skills (strip matched clause instead of dropping remaining commands)
         m_tech = re.search(
-            r"\b(?:add|include|put)\s+(.+?)\s+(?:to|in|into|under)\s+(?:my\s+)?technical\s+skills?\b",
+            r"\b(?:add|include|put)\s+([^.\n;]+?)\s+(?:to|in|into|under)\s+(?:my\s+)?technical\s+skills?\b",
             seg_clean,
             flags=re.I,
         )
+        if not m_tech:
+            m_tech = re.search(
+                r"\b(?:in|under)\s+(?:my\s+)?technical\s+skills?\s*(?:section)?\s*[:,]?\s*(?:add|include|put)\s+([^.\n;]+)",
+                seg_clean,
+                flags=re.I,
+            )
         if m_tech and not re.search(r"\b(?:do\s+not|don'?t|never)\s+include\b", seg_low):
-            skills_raw = m_tech.group(1).strip(" .,\"'")
+            skills_raw = m_tech.group(1).strip(" .,\"':")
             for sk in re.split(r",|\band\b", skills_raw, flags=re.I):
-                sk = sk.strip(" .,\"'")
+                sk = sk.strip(" .,\"':")
                 if sk:
                     result["add_tech_skills"].append(sk)
-            continue
+            seg_clean = seg_clean.replace(m_tech.group(0), "").strip(" ,.;:")
+            seg_low = seg_clean.lower()
+            if len(seg_clean) < 8:
+                continue
 
         m_core = re.search(
-            r"\b(?:add|include|put)\s+(.+?)\s+(?:to|in|into|under)\s+(?:my\s+)?core\s+skills?\b",
+            r"\b(?:add|include|put)\s+([^.\n;]+?)\s+(?:to|in|into|under)\s+(?:my\s+)?core\s+skills?\b",
             seg_clean,
             flags=re.I,
         )
         if m_core and not re.search(r"\b(?:do\s+not|don'?t|never)\s+include\b", seg_low):
-            skills_raw = m_core.group(1).strip(" .,\"'")
+            skills_raw = m_core.group(1).strip(" .,\"':")
             if skills_raw:
                 result["add_core_skills"].append(skills_raw)
-            continue
+            seg_clean = seg_clean.replace(m_core.group(0), "").strip(" ,.;:")
+            seg_low = seg_clean.lower()
+            if len(seg_clean) < 8:
+                continue
 
         # Command C (Universal Instruction vs Quoted/Bracketed CV Text separator):
         # Everything OUTSIDE "..." / “...” / [...] is treated strictly as instructions (target company, title change, etc.);
