@@ -329,7 +329,7 @@
       <div class="upload-box">
         <div style="font-size:12px; font-weight:700; color:var(--text);">Upload CV Version (optional — .pdf, .docx, or .json)</div>
         <div class="upload-row">
-          <input type="file" id="cv-upload-input" accept=".pdf,.docx,.json" style="margin:0; padding:4px; font-size:12px; flex:1; min-width:160px;" />
+          <input type="file" id="cv-upload-input" accept=".pdf,.docx,.json" onchange="uploadCvFile()" style="margin:0; padding:4px; font-size:12px; flex:1; min-width:160px;" />
           <button class="btn btn-secondary" style="padding:6px 10px; font-size:12px;" id="btn-upload-cv" onclick="uploadCvFile()">Upload CV</button>
         </div>
         <div class="upload-badge">
@@ -528,12 +528,15 @@
         if (!res.ok) throw new Error(data.error || "Failed to upload CV");
         uploadedBaseCv = data.base_cv;
         currentCv = data.cv;
+        if (data.cv && data.cv.headline) {
+          currentTitle = data.cv.headline.split("|")[0].trim() || currentTitle;
+        }
         renderPreview(data.html);
         switchTab("preview");
         document.getElementById("cv-source-label").innerHTML =
-          `Active base CV: <strong>${data.filename}</strong>`;
+          `Active CV: <strong>Uploaded — ${data.filename}</strong>`;
         document.getElementById("btn-reset-cv").style.display = "inline-block";
-        status.textContent = data.summary;
+        status.textContent = `Showing uploaded CV (${data.filename}). ${data.summary}`;
       } catch (err) {
         status.textContent = "Upload error: " + err.message;
       } finally {

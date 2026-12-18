@@ -43,9 +43,69 @@ def get_base_cv():
     })
 
 
+def _base_to_render_cv(base: dict) -> dict:
+    """Convert a parsed/base CV dict directly into the renderable CV dict without re-tailoring or overwriting sections."""
+    # Fix: display the exact uploaded CV as-is in the app preview/editor instead of overwriting headline/summary with default Data Analyst text
+    summary_obj = base.get("summary") or {}
+    uploaded_summary = (summary_obj.get("uploaded_summary_text") or "").strip()
+    if not uploaded_summary:
+        uploaded_summary = " ".join(
+            p for p in [summary_obj.get("lead", ""), summary_obj.get("skills_line", ""), summary_obj.get("closing", "")]
+            if p
+        ).strip()
+
+    core_skills = [
+        (cs["text"] if isinstance(cs, dict) else str(cs))
+        for cs in (base.get("core_skills") or [])
+    ]
+    experience = []
+    for exp in (base.get("experience") or []):
+        experience.append({
+            "company": exp.get("company", ""),
+            "role": exp.get("role", ""),
+            "dates": exp.get("dates", ""),
+            "subtitle": exp.get("subtitle", ""),
+            "bullets": [
+                (b["text"] if isinstance(b, dict) else str(b))
+                for b in (exp.get("bullets") or [])
+            ],
+        })
+    projects = [
+        {"client": p.get("client", ""), "text": p.get("text", "")}
+        for p in (base.get("projects") or [])
+    ]
+    technical_skills = [
+        {
+            "category": cat.get("category", ""),
+            "items": [
+                (it["label"] if isinstance(it, dict) else str(it))
+                for it in (cat.get("items") or [])
+            ],
+        }
+        for cat in (base.get("technical_skills") or [])
+    ]
+
+    return {
+        "name": base.get("name", ""),
+        "headline": base.get("headline", ""),
+        "email": base.get("email", ""),
+        "phone": base.get("phone", ""),
+        "location": base.get("location", ""),
+        "links": list(base.get("links") or []),
+        "summary_text": uploaded_summary,
+        "core_skills": core_skills,
+        "experience": experience,
+        "projects": projects,
+        "education": list(base.get("education") or []),
+        "certifications": list(base.get("certifications") or []),
+        "technical_skills": technical_skills,
+        "languages": list(base.get("languages") or []),
+    }
+
+
 @app.route("/api/upload-cv", methods=["POST"])
 def api_upload_cv():
-    # Feature: allow uploading a .pdf, .docx, or .json CV version to use as the active base CV
+    # Feature: allow uploading a .pdf, .docx, or .json CV version to display and use as the active base CV
     f = request.files.get("file")
     if not f or not f.filename:
         return jsonify({"error": "Please select a .pdf, .docx, or .json CV file to upload."}), 400
@@ -54,13 +114,13 @@ def api_upload_cv():
         return jsonify({"error": "File is too large (max 10 MB)."}), 400
     try:
         uploaded_base, summary = parse_uploaded_cv(f.filename, file_bytes, BASE_CV)
-        preview_res = tailor_cv(uploaded_base, uploaded_base.get("headline") or "Data Analyst", job_title="Data Analyst")
+        exact_uploaded_cv = _base_to_render_cv(uploaded_base)
     except Exception as exc:
         return jsonify({"error": f"Could not parse uploaded CV: {exc}"}), 400
     return jsonify({
         "base_cv": uploaded_base,
-        "cv": preview_res["cv"],
-        "html": render_cv_html(preview_res["cv"]),
+        "cv": exact_uploaded_cv,
+        "html": render_cv_html(exact_uploaded_cv),
         "filename": f.filename,
         "summary": summary,
     })
