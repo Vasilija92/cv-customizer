@@ -2,7 +2,7 @@
   "name": "Vasilija Šuljagić",
   "headline": "Data Analyst | Remote/On site - ready",
   "email": "vasilija.suljagic@mail.com",
-  "location": "Belgrade, Serbia",
+  "location": "Utrecht, the Netherlands",
   "links": [
     {
       "label": "LinkedIn",
@@ -103,6 +103,10 @@
         {
           "text": "Manage candidate pipelines and recruitment activities in **GoHighLevel (GHL)**, maintaining accurate records, tracking statuses, and coordinating follow-ups.",
           "keywords": ["gohighlevel", "ghl", "crm", "pipeline", "ats", "tracking", "follow-ups", "recruiting", "operations"]
+        },
+        {
+          "text": "Conduct **market and candidate analysis and evaluation**, assessing regional driver demand, carrier requirements, and candidate fit to optimize sourcing and placement outcomes.",
+          "keywords": ["market analysis", "candidate analysis", "evaluation", "analytics", "data", "assessment", "sourcing", "recruiting", "placement", "usa"]
         },
         {
           "text": "Coordinate collection and processing of **application documents**, liaising with partner carriers and internal teams to drive **conversion through hiring and onboarding**.",
@@ -294,30 +298,6 @@
       "institution": "AFS Exchange Year (Vienna, Austria)",
       "degree": "",
       "dates": "2009 – 2010",
-      "detail_label": "",
-      "detail_text": "",
-      "italic_label": false
-    },
-    {
-      "institution": "Swiss IBO Crnjanski High School (Belgrade, Serbia)",
-      "degree": "IBO Programme",
-      "dates": "2005 – 2009",
-      "detail_label": "",
-      "detail_text": "",
-      "italic_label": false
-    },
-    {
-      "institution": "Russian Embassy School (Belgrade, Serbia)",
-      "degree": "Elementary School",
-      "dates": "2000 – 2005",
-      "detail_label": "",
-      "detail_text": "",
-      "italic_label": false
-    },
-    {
-      "institution": "SAAS Marina (Moscow, Russia)",
-      "degree": "",
-      "dates": "1998 – 2000",
       "detail_label": "",
       "detail_text": "",
       "italic_label": false
