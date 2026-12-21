@@ -719,8 +719,9 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
         ).strip()
         seg_low = seg_clean.lower()
 
-        # Command 0a: Universal text replacements ("instead of 'X' write 'Y'", "replace 'X' with 'Y'", "change 'X' to 'Y'")
-        # Feature: lets Live Prompt execute direct text edits anywhere in the CV like chatting with Devin
+        # Command 0a: Universal text replacements — both quoted ("instead of 'X' write 'Y'", "replace 'X' with 'Y'")
+        # AND unquoted ("Change Belgrade, Serbia to Utrecht, Netherlands", "Replace X with Y")
+        # Feature: lets Live Prompt execute direct text edits anywhere in the CV like chatting with ChatGPT
         repl_pattern = re.compile(
             r'(?:instead\s+of\s+["“]([^"”]+)["”]\s+(?:write|use|put)\s*:?\s*["“]([^"”]+)["”])'
             r'|(?:(?:replace|change|rename)\s+["“]([^"”]+)["”]\s+(?:with|to)\s*:?\s*["“]([^"”]+)["”])',
@@ -738,6 +739,24 @@ def parse_live_prompt(custom_prompt: str) -> Dict[str, Any]:
                 continue
             seg_clean = leftover
             seg_low = seg_clean.lower()
+
+        # Unquoted direct replacements (e.g. "Change Belgrade, Serbia to Utrecht, Netherlands." / "Instead of X write Y")
+        unquoted_repl_pattern = re.compile(
+            r"(?:(?:replace|change|rename)\s+(?!(?:my\s+|the\s+|its\s+)?(?:email|phone|mobile|location|headline|role|job\s+title|title)\b)([^.\n;!?\"“”]{2,80}?)\s+(?:with|to)\s+([^.\n;!?\"“”]{2,80}))"
+            r"|(?:instead\s+of\s+([^.\n;!?\"“”]{2,80}?)\s+(?:write|use|put)\s*:?\s*([^.\n;!?\"“”]{2,80}))",
+            flags=re.I,
+        )
+        uq_matches = list(unquoted_repl_pattern.finditer(seg_clean))
+        if uq_matches:
+            for um in uq_matches:
+                old_t = (um.group(1) or um.group(3) or "").strip(" .,:;")
+                new_t = (um.group(2) or um.group(4) or "").strip(" .,:;")
+                if old_t and new_t and old_t.lower() != new_t.lower():
+                    result["text_replacements"].append({"old": old_t, "new": new_t})
+                    seg_clean = seg_clean.replace(um.group(0), "").strip(" ,.;:")
+            seg_low = seg_clean.lower()
+            if len(seg_clean) < 8:
+                continue
 
         # Command 0b: Header / Contact commands (add/change/remove phone number, email, location, headline, links)
         if re.search(r"\b(?:remove|delete|drop|hide|omit)\s+(?:my\s+|the\s+)?(?:phone|mobile|tel(?:ephone)?)(?:\s+number)?\b", seg_low):
@@ -1539,9 +1558,13 @@ def tailor_cv(
         }
 
         def _is_duplicate_tech(sk_low: str) -> bool:
+            sk_compact = re.sub(r"[\s\-]+", "", sk_low)
             if sk_low in existing_tech_low:
                 return True
             for ex in existing_tech_low:
+                ex_compact = re.sub(r"[\s\-]+", "", ex)
+                if sk_compact and len(sk_compact) >= 4 and (sk_compact in ex_compact or (len(ex_compact) >= 4 and ex_compact in sk_compact)):
+                    return True
                 if re.search(rf"(?<![a-z0-9]){re.escape(sk_low)}(?![a-z0-9])", ex):
                     return True
                 if len(ex) >= 3 and re.search(rf"(?<![a-z0-9]){re.escape(ex)}(?![a-z0-9])", sk_low):
@@ -1550,25 +1573,26 @@ def tailor_cv(
 
         def _route_tech_category(sk: str) -> str:
             low = sk.lower()
-            if any(k in low for k in (
+            compact = re.sub(r"[\s\-]+", "", low)
+            if any(k in low or k in compact for k in (
                 "snowflake", "databricks", "bigquery", "redshift", "spark", "pyspark", "airflow", "dbt",
                 "kafka", "hadoop", "azure", "aws", "gcp", "postgres", "mysql", "mongodb", "oracle",
                 "teradata", "docker", "kubernetes", "git", "github", "gitlab", "fabric", "synapse",
-                "clickhouse", "duckdb", "etl", "elt", "fivetran", "airbyte", "mlflow", "delta lake",
+                "clickhouse", "duckdb", "etl", "elt", "fivetran", "airbyte", "mlflow", "deltalake",
             )):
                 return "Data & Cloud Platforms"
-            if any(k in low for k in (
+            if any(k in low or k in compact for k in (
                 "python", "sql", "scala", "java", "javascript", "typescript", "bash", "vba", "matlab",
                 "sas", "stata", "julia", "pandas", "numpy", "scikit", "pytorch", "tensorflow", "langchain",
             )):
                 return "Programming"
-            if any(k in low for k in (
-                "power bi", "tableau", "looker", "qlik", "superset", "metabase", "excel", "dax",
-                "power query", "grafana", "matplotlib", "seaborn", "plotly", "ga4", "google analytics",
-                "data studio", "powerpoint",
+            if any(k in low or k in compact for k in (
+                "power bi", "powerbi", "tableau", "looker", "qlik", "superset", "metabase", "excel", "dax",
+                "power query", "powerquery", "grafana", "matplotlib", "seaborn", "plotly", "ga4", "googleanalytics",
+                "datastudio", "powerpoint",
             )):
                 return "BI & Visualization"
-            if any(k in low for k in (
+            if any(k in low or k in compact for k in (
                 "gohighlevel", "ghl", "hubspot", "salesforce", "pipedrive", "zoho", "bullhorn",
                 "greenhouse", "lever", "workday", "recruiter", "apollo", "outreach", "salesloft",
                 "zendesk", "jira", "asana", "trello", "notion", "monday", "crm", "ats",
